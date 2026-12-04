@@ -120,6 +120,7 @@ export class GameScene extends Scene {
       this.updateHud();
       if (this.startPressed()) {
         this.phase = 'playing';
+        this.hud.graphics.opacity = 1;
         this.overlay.hide();
         this.notify('Sobreviva ate o amanhecer.', 3);
       }
@@ -265,6 +266,7 @@ export class GameScene extends Scene {
     this.lighting = new LightingOverlay();
     this.add(this.lighting);
     this.hud = new Hud();
+    this.hud.graphics.opacity = 0;
     this.add(this.hud);
     this.overlay = new Overlay();
     this.add(this.overlay);
