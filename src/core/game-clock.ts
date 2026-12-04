@@ -89,6 +89,21 @@ export class GameClock {
     return Math.min(1, (this.elapsed - this.nightStart) / Math.max(1, this.config.nightSeconds));
   }
 
+  get phaseProgress(): number {
+    const { daySeconds, duskSeconds, nightSeconds } = this.config;
+    let progress: number;
+    if (this.phase === 'day') progress = this.elapsed / Math.max(1, daySeconds);
+    else if (this.phase === 'dusk')
+      progress = (this.elapsed - daySeconds) / Math.max(1, duskSeconds);
+    else if (this.phase === 'night')
+      progress = (this.elapsed - daySeconds - duskSeconds) / Math.max(1, nightSeconds);
+    else
+      progress =
+        (this.elapsed - daySeconds - duskSeconds - nightSeconds) /
+        Math.max(1, this.config.dawnSeconds);
+    return Math.max(0, Math.min(1, progress));
+  }
+
   get isNight(): boolean {
     return this.phase === 'night';
   }
