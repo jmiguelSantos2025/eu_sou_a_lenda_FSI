@@ -15,6 +15,14 @@ const game = new Engine({
 });
 
 game.addScene('game', new GameScene());
-game.start().catch((error: unknown) => {
+
+declare global {
+  interface Window {
+    euSouALenda?: { game: Engine };
+  }
+}
+window.euSouALenda = { game };
+
+game.start('game').catch((error: unknown) => {
   console.error('Falha ao iniciar o jogo', error);
 });
