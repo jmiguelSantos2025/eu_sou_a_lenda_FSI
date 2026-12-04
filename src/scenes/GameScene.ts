@@ -229,11 +229,7 @@ export class GameScene extends Scene {
     this.buildSpawnPoints();
   }
 
-  private addProp(
-    graphic: ReturnType<typeof treeGraphic>,
-    center: Vec2,
-    z: number,
-  ): void {
+  private addProp(graphic: ReturnType<typeof treeGraphic>, center: Vec2, z: number): void {
     const actor = new Actor({
       pos: new Vector(center.x, center.y - 2),
       z,
@@ -327,7 +323,8 @@ export class GameScene extends Scene {
       Boolean(pad?.wasButtonPressed(Buttons.Face1));
     if (attack) this.doAttack();
 
-    const interact = keyboard.wasPressed(Keys.KeyE) || Boolean(pad?.wasButtonPressed(Buttons.Face3));
+    const interact =
+      keyboard.wasPressed(Keys.KeyE) || Boolean(pad?.wasButtonPressed(Buttons.Face3));
     if (interact) this.doInteract();
 
     const cycle =
@@ -454,10 +451,7 @@ export class GameScene extends Scene {
         if (!isDoorOrWindow(tile)) continue;
         if (this.barricades.has(tileKey(x, y))) continue;
         const center = tileCenter({ x, y });
-        const d = distance(
-          { x: this.player.pos.x, y: this.player.pos.y },
-          center,
-        );
+        const d = distance({ x: this.player.pos.x, y: this.player.pos.y }, center);
         if (d <= bestDistance) {
           bestDistance = d;
           best = { x, y };
@@ -476,7 +470,9 @@ export class GameScene extends Scene {
       findBarricade: (from) => this.findBarricade(from),
       damageBarricade: (tile, amount) => this.damageBarricade(tile, amount),
       attackPlayer: (enemy, damage) => {
-        this.player.takeDamage(damage, { x: enemy.pos.x, y: enemy.pos.y });
+        this.player.takeDamage(damage, { x: enemy.pos.x, y: enemy.pos.y }, (tx, ty) =>
+          this.playerPassable(tx, ty),
+        );
         this.spawnBlood({ x: this.player.pos.x, y: this.player.pos.y });
       },
       isNight: this.clock.phase === 'night',
@@ -678,7 +674,12 @@ export class GameScene extends Scene {
     lights.push({ x: playerLight.x, y: playerLight.y, radius: 52, strength: 0.95 });
     for (const lamp of this.lampPositions) {
       const screen = toScreen(lamp);
-      if (screen.x < -40 || screen.y < -40 || screen.x > VIEW_WIDTH + 40 || screen.y > VIEW_HEIGHT + 40) {
+      if (
+        screen.x < -40 ||
+        screen.y < -40 ||
+        screen.x > VIEW_WIDTH + 40 ||
+        screen.y > VIEW_HEIGHT + 40
+      ) {
         continue;
       }
       lights.push({ x: screen.x, y: screen.y - 6, radius: 38, strength: 0.7 });
