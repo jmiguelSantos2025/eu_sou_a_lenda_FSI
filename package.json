@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "smoke:browser": "node scripts/smoke-browser.mjs",
     "verify": "npm run typecheck && npm run lint && npm test && vite build"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
     "@eslint/js": "^9.18.0",
     "eslint": "^9.18.0",
     "globals": "^15.14.0",
+    "playwright": "^1.65.1",
     "prettier": "^3.4.2",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0",

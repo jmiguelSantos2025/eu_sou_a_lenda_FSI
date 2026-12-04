@@ -22,8 +22,27 @@ npm run preview
 
 ```bash
 npm run verify   # typecheck + lint + testes + build
-npm test         # Vitest
+npm test         # Vitest (44 testes)
 ```
+
+Smoke headless de navegador (opcional, valida o jogo real):
+
+```bash
+npm run build
+npx playwright install chromium   # uma vez
+npm run smoke:browser
+```
+
+O smoke sobe o `vite preview`, inicia o jogo no Chromium headless e valida dia, noite, onda,
+barricada, combate, vitória e derrota sem erros de console.
+
+## Dicas
+
+- À noite, barrique as duas portas e as duas janelas da casa segura antes que os vampiros cheguem.
+- Vampiros dormindo levam 1,5x de dano: mate-os de dia para reduzir o cerco.
+- A pistola faz muito barulho e acorda a vizinhança; o taco é silencioso e forte.
+- Madeira vem de caixas e de drops; guarde pelo menos 2 para as portas.
+
 
 ## Controles
 
