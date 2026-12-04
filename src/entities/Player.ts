@@ -9,11 +9,7 @@ import { ITEMS, type ItemKind } from '../data/items';
 import { WEAPONS, WEAPON_ORDER, type WeaponDef, type WeaponId } from '../data/weapons';
 import { moveCircle, type TilePassable } from '../systems/collision';
 import { TILE_SIZE } from '../data/config';
-import {
-  facingFromVector,
-  playerGraphic,
-  type FacingDir,
-} from '../graphics/sprites';
+import { facingFromVector, playerGraphic, type FacingDir } from '../graphics/sprites';
 
 export type PlayerState = 'idle' | 'walk' | 'attack' | 'hurt' | 'dead';
 
@@ -155,7 +151,7 @@ export class Player extends Actor {
     return weapon;
   }
 
-  takeDamage(amount: number, from: Vec2): number {
+  takeDamage(amount: number, from: Vec2, passable?: TilePassable): number {
     if (this.isDead || this.invulnTimer > 0) return 0;
     const applied = this.health.damage(amount);
     if (applied <= 0) return 0;
@@ -165,8 +161,21 @@ export class Player extends Actor {
     const dx = this.pos.x - from.x;
     const dy = this.pos.y - from.y;
     const len = Math.hypot(dx, dy) || 1;
-    this.pos.x += (dx / len) * 6;
-    this.pos.y += (dy / len) * 6;
+    const delta = { x: (dx / len) * 6, y: (dy / len) * 6 };
+    if (passable) {
+      const result = moveCircle(
+        { x: this.pos.x, y: this.pos.y },
+        delta,
+        this.radius,
+        TILE_SIZE,
+        passable,
+      );
+      this.pos.x = result.pos.x;
+      this.pos.y = result.pos.y;
+    } else {
+      this.pos.x += delta.x;
+      this.pos.y += delta.y;
+    }
     this.bus.emit('player:hurt', {
       amount: applied,
       health: this.health.current,
