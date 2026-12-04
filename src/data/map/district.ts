@@ -1,23 +1,10 @@
-import rawMap from './district.map?raw';
+import rawMap from './district.txt?raw';
 import { TILE_SIZE } from '../config';
 import type { GridPoint } from '../../core/astar';
 import type { Vec2 } from '../../core/math';
 
 export type TileKind =
-  | '.'
-  | ','
-  | '='
-  | '#'
-  | 'F'
-  | 'D'
-  | 'W'
-  | 'T'
-  | 'o'
-  | 'L'
-  | 'C'
-  | 'N'
-  | 'I'
-  | 'S';
+  '.' | ',' | '=' | '#' | 'F' | 'D' | 'W' | 'T' | 'o' | 'L' | 'C' | 'N' | 'I' | 'S';
 
 const VALID_TILES = new Set<string>([
   '.',
@@ -62,7 +49,8 @@ export function parseMap(text: string): ParsedMap {
 
   for (let y = 0; y < rows.length; y++) {
     const line = rows[y] as string;
-    if (line.length !== cols) throw new Error(`Linha ${y} com largura ${line.length}, esperado ${cols}`);
+    if (line.length !== cols)
+      throw new Error(`Linha ${y} com largura ${line.length}, esperado ${cols}`);
     const row: TileKind[] = [];
     for (let x = 0; x < cols; x++) {
       const char = line[x] as string;
