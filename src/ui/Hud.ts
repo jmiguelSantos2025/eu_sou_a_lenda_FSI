@@ -59,7 +59,7 @@ export class Hud extends ScreenElement {
   private readonly graphic: Canvas;
 
   constructor() {
-    super({ pos: new Vector(VIEW_WIDTH / 2, VIEW_HEIGHT / 2), z: 20000 });
+    super({ pos: new Vector(0, 0), z: 20000 });
     this.graphic = pixelGraphic(VIEW_WIDTH, VIEW_HEIGHT, (ctx) => this.render(ctx));
     this.graphics.use(this.graphic);
   }
