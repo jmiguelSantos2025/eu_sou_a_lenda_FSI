@@ -1,0 +1,20 @@
+import { Color, DisplayMode, Engine } from 'excalibur';
+import { GameScene } from './scenes/GameScene';
+import { VIEW_HEIGHT, VIEW_WIDTH } from './data/config';
+
+const game = new Engine({
+  width: VIEW_WIDTH,
+  height: VIEW_HEIGHT,
+  displayMode: DisplayMode.FitScreen,
+  pixelArt: true,
+  antialiasing: false,
+  snapToPixel: true,
+  backgroundColor: Color.fromHex('#0a0d1e'),
+  canvasElementId: 'game',
+  suppressConsoleBootMessage: true,
+});
+
+game.addScene('game', new GameScene());
+game.start().catch((error: unknown) => {
+  console.error('Falha ao iniciar o jogo', error);
+});
