@@ -41,6 +41,7 @@ export class Player extends Actor {
   private velocityValue: Vec2 = { x: 0, y: 0 };
   private attackCooldown = 0;
   private attackAnim = 0;
+  private attackDuration = 0;
   private hurtTimer = 0;
   private invulnTimer = 0;
   private visualKey = '';
@@ -87,6 +88,11 @@ export class Player extends Actor {
 
   get visualState(): string {
     return this.animation.snapshot.state;
+  }
+
+  get attackProgress(): number {
+    if (this.attackAnim <= 0 || this.attackDuration <= 0) return 0;
+    return Math.min(1, 1 - this.attackAnim / this.attackDuration);
   }
 
   setMove(dir: Vec2): void {
@@ -166,6 +172,7 @@ export class Player extends Actor {
     if (weapon.ammoPerShot > 0) this.inventory.ammo -= weapon.ammoPerShot;
     this.attackCooldown = weapon.cooldown;
     this.attackAnim = weapon.id === 'pistol' ? 0.12 : 0.18;
+    this.attackDuration = this.attackAnim;
     this.state.transition('attack');
     this.syncAnimation(0);
     this.bus.emit('player:attack', {
@@ -290,18 +297,21 @@ export class Player extends Actor {
   private refreshVisual(force = false): void {
     const anim = this.animation.snapshot;
     const hurt = this.hurtTimer > 0 && Math.floor(this.hurtTimer * 40) % 2 === 0;
-    const key = `${anim.state}|${anim.dir}|${anim.flipX}|${anim.frame}|${this.weapon}|${hurt}`;
+    const attackFrame = Math.floor(this.attackProgress * 4);
+    const key = `${anim.state}|${anim.dir}|${anim.flipX}|${anim.frame}|${attackFrame}|${this.weapon}|${hurt}`;
     if (!force && key === this.visualKey) return;
     this.visualKey = key;
     this.graphics.use(
-      playerGraphic(
-        anim.dir,
-        anim.flipX,
-        anim.frame,
-        this.weapon,
-        anim.state === 'attack',
+      playerGraphic({
+        dir: anim.dir,
+        flipX: anim.flipX,
+        frame: anim.frame,
+        weapon: this.weapon,
+        attacking: anim.state === 'attack',
         hurt,
-      ),
+        moving: anim.state === 'walk',
+        attackProgress: this.attackProgress,
+      }),
     );
   }
 }

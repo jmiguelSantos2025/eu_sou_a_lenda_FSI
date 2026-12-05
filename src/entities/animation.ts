@@ -30,6 +30,7 @@ const IDLE: AnimationSnapshot = {
 export class AnimationController {
   private snapshotValue: AnimationSnapshot = { ...IDLE };
   private walkPhase = 0;
+  private idlePhase = 0;
   private sleepPhase = 0;
   private transitionsCount = 0;
   private lastState = 'idle';
@@ -53,14 +54,22 @@ export class AnimationController {
     let frame = 0;
     if (state === 'walk') {
       this.walkPhase += (dt * speedRatio) / TUNING.animation.playerWalkFrame;
-      frame = Math.floor(this.walkPhase) % 2;
+      frame = Math.floor(this.walkPhase) % TUNING.animation.playerWalkFrames;
+      this.idlePhase = 0;
       this.sleepPhase = 0;
     } else if (state === 'sleeping') {
       this.sleepPhase += dt / TUNING.animation.sleepBreath;
       frame = Math.floor(this.sleepPhase) % 2;
       this.walkPhase = 0;
+      this.idlePhase = 0;
+    } else if (state === 'idle') {
+      this.idlePhase += dt / TUNING.animation.idleBreath;
+      frame = Math.floor(this.idlePhase) % 2;
+      this.walkPhase = 0;
+      this.sleepPhase = 0;
     } else {
       this.walkPhase = 0;
+      this.idlePhase = 0;
       this.sleepPhase = 0;
     }
 

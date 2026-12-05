@@ -44,10 +44,10 @@ describe('animacao P1', () => {
     const slow = new AnimationController();
     const fastInput = { ...base, state: 'walk', velocity: { x: 62, y: 0 } };
     const slowInput = { ...base, state: 'walk', velocity: { x: 31, y: 0 } };
-    const fastFrames = [0, 1].map(() => fast.update(0.14, fastInput).frame);
-    const slowFrames = [0, 1].map(() => slow.update(0.14, slowInput).frame);
-    expect(fastFrames).toEqual([1, 0]);
-    expect(slowFrames).toEqual([0, 1]);
+    const fastFrames = [0, 1, 2, 3].map(() => fast.update(0.14, fastInput).frame);
+    const slowFrames = [0, 1, 2, 3].map(() => slow.update(0.14, slowInput).frame);
+    expect(fastFrames).toEqual([1, 2, 3, 0]);
+    expect(slowFrames).toEqual([0, 1, 1, 2]);
   });
 
   it('ataque e dano tem prioridade sobre walk', () => {

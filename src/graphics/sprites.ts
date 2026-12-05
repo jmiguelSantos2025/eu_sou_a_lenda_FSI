@@ -27,98 +27,144 @@ const PANTS = '#2f3540';
 const BOOTS = '#1d1d22';
 const OUTLINE = '#16161a';
 
-function drawPlayerBody(
-  ctx: CanvasRenderingContext2D,
-  dir: FacingDir,
-  walkFrame: number,
-  attacking: boolean,
-): void {
-  const step = walkFrame % 2;
+export interface PlayerWalkPose {
+  bob: number;
+  leftLegY: number;
+  leftLegHeight: number;
+  rightLegY: number;
+  rightLegHeight: number;
+  armSwing: number;
+}
+
+export function playerWalkPose(frame: number): PlayerWalkPose {
+  const step = ((frame % 4) + 4) % 4;
+  if (step === 0) {
+    return { bob: 0, leftLegY: 13, leftLegHeight: 2, rightLegY: 13, rightLegHeight: 3, armSwing: 0 };
+  }
+  if (step === 1) {
+    return { bob: -1, leftLegY: 12, leftLegHeight: 2, rightLegY: 13, rightLegHeight: 2, armSwing: -1 };
+  }
+  if (step === 2) {
+    return { bob: 0, leftLegY: 13, leftLegHeight: 3, rightLegY: 13, rightLegHeight: 2, armSwing: 0 };
+  }
+  return { bob: -1, leftLegY: 13, leftLegHeight: 2, rightLegY: 12, rightLegHeight: 2, armSwing: 1 };
+}
+
+export interface PlayerAttackPose {
+  armReach: number;
+  armLift: number;
+  flash: boolean;
+}
+
+export function playerAttackPose(progress: number): PlayerAttackPose {
+  const p = Math.max(0, Math.min(1, progress));
+  if (p < 0.33) return { armReach: 1, armLift: -1, flash: false };
+  if (p < 0.66) return { armReach: 4, armLift: 0, flash: true };
+  return { armReach: 2, armLift: 1, flash: false };
+}
+
+export interface PlayerVisual {
+  dir: FacingDir;
+  flipX: boolean;
+  frame: number;
+  weapon: WeaponId;
+  attacking: boolean;
+  hurt: boolean;
+  moving: boolean;
+  attackProgress: number;
+}
+
+function drawPlayerBody(ctx: CanvasRenderingContext2D, visual: PlayerVisual): void {
+  const walk = playerWalkPose(visual.frame);
+  const legs = visual.moving ? walk : playerWalkPose(0);
+  const bob = visual.moving ? walk.bob : visual.frame % 2 === 1 ? -1 : 0;
+  const attack = visual.attacking ? playerAttackPose(visual.attackProgress) : null;
+  const { dir } = visual;
+
   ctx.fillStyle = OUTLINE;
-  ctx.fillRect(4, 1, 8, 7);
+  ctx.fillRect(4, 1 + bob, 8, 7);
   ctx.fillStyle = HAIR;
-  ctx.fillRect(4, 1, 8, 3);
+  ctx.fillRect(4, 1 + bob, 8, 3);
   ctx.fillStyle = SKIN;
-  ctx.fillRect(5, 3, 6, 5);
+  ctx.fillRect(5, 3 + bob, 6, 5);
   ctx.fillStyle = SKIN_DARK;
-  ctx.fillRect(5, 7, 6, 1);
+  ctx.fillRect(5, 7 + bob, 6, 1);
 
   if (dir === 'down') {
     ctx.fillStyle = OUTLINE;
-    ctx.fillRect(6, 5, 1, 1);
-    ctx.fillRect(9, 5, 1, 1);
+    ctx.fillRect(6, 5 + bob, 1, 1);
+    ctx.fillRect(9, 5 + bob, 1, 1);
   } else if (dir === 'up') {
     ctx.fillStyle = HAIR;
-    ctx.fillRect(5, 3, 6, 4);
+    ctx.fillRect(5, 3 + bob, 6, 4);
   } else {
     ctx.fillStyle = OUTLINE;
-    ctx.fillRect(9, 5, 1, 1);
+    ctx.fillRect(9, 5 + bob, 1, 1);
   }
 
   ctx.fillStyle = JACKET;
-  ctx.fillRect(4, 8, 8, 5);
+  ctx.fillRect(4, 8 + bob, 8, 5);
   ctx.fillStyle = JACKET_LIGHT;
-  ctx.fillRect(5, 8, 2, 4);
+  ctx.fillRect(5, 8 + bob, 2, 4);
   ctx.fillStyle = OUTLINE;
-  ctx.fillRect(3, 8, 1, 4);
-  ctx.fillRect(12, 8, 1, 4);
+  ctx.fillRect(3, 8 + bob, 1, 4);
+  ctx.fillRect(12, 8 + bob, 1, 4);
 
-  if (attacking) {
+  if (visual.moving) {
     ctx.fillStyle = SKIN;
-    if (dir === 'side') ctx.fillRect(12, 8, 3, 2);
-    else if (dir === 'up') ctx.fillRect(7, 4, 2, 4);
-    else ctx.fillRect(7, 12, 2, 4);
+    ctx.fillRect(3, 10 + bob + walk.armSwing, 1, 2);
+    ctx.fillRect(12, 10 + bob - walk.armSwing, 1, 2);
+  }
+
+  if (attack) {
+    ctx.fillStyle = SKIN;
+    if (dir === 'side') ctx.fillRect(11, 8 + bob + attack.armLift, 1 + attack.armReach, 2);
+    else if (dir === 'up') ctx.fillRect(7, 4 + bob - attack.armReach, 2, 1 + attack.armReach);
+    else ctx.fillRect(7, 12 + bob, 2, 1 + attack.armReach);
   }
 
   ctx.fillStyle = PANTS;
-  if (step === 0) {
-    ctx.fillRect(5, 13, 2, 2);
-    ctx.fillRect(9, 13, 2, 3);
-  } else {
-    ctx.fillRect(5, 13, 2, 3);
-    ctx.fillRect(9, 13, 2, 2);
-  }
+  ctx.fillRect(5, legs.leftLegY, 2, legs.leftLegHeight);
+  ctx.fillRect(9, legs.rightLegY, 2, legs.rightLegHeight);
   ctx.fillStyle = BOOTS;
-  ctx.fillRect(5, 15, 2, 1);
-  ctx.fillRect(9, 15, 2, 1);
+  ctx.fillRect(5, legs.leftLegY + legs.leftLegHeight - 1, 2, 1);
+  ctx.fillRect(9, legs.rightLegY + legs.rightLegHeight - 1, 2, 1);
 }
 
-function drawWeapon(
-  ctx: CanvasRenderingContext2D,
-  dir: FacingDir,
-  weapon: WeaponId,
-  attacking: boolean,
-): void {
-  if (weapon === 'fists') return;
-  const reach = attacking ? 3 : 1;
-  ctx.fillStyle = weapon === 'bat' ? '#8a5a2b' : '#6d6d75';
-  if (weapon === 'bat') {
-    if (dir === 'side') ctx.fillRect(11, 8, 4 + reach, 2);
-    else if (dir === 'up') ctx.fillRect(8, 1, 2, 6 + reach);
-    else ctx.fillRect(8, 10, 2, 5 + reach);
+function drawWeapon(ctx: CanvasRenderingContext2D, visual: PlayerVisual): void {
+  if (visual.weapon === 'fists') return;
+  const attack = visual.attacking ? playerAttackPose(visual.attackProgress) : null;
+  const reach = attack ? attack.armReach : 1;
+  const lift = attack ? attack.armLift : 0;
+  const bob = visual.moving ? playerWalkPose(visual.frame).bob : visual.frame % 2 === 1 ? -1 : 0;
+  ctx.fillStyle = visual.weapon === 'bat' ? '#8a5a2b' : '#6d6d75';
+  if (visual.weapon === 'bat') {
+    if (visual.dir === 'side') ctx.fillRect(10, 8 + bob + lift, Math.min(6, 4 + reach), 2);
+    else if (visual.dir === 'up') ctx.fillRect(8, Math.max(0, 1 + bob - lift), 2, Math.min(8, 6 + reach));
+    else ctx.fillRect(8, 10 + bob, 2, Math.min(6, 5 + reach));
   } else {
-    if (dir === 'side') ctx.fillRect(12, 8, 3 + reach, 2);
-    else if (dir === 'up') ctx.fillRect(8, 2, 2, 5 + reach);
-    else ctx.fillRect(8, 10, 2, 4 + reach);
+    if (visual.dir === 'side') ctx.fillRect(11, 8 + bob + lift, Math.min(5, 3 + reach), 2);
+    else if (visual.dir === 'up') ctx.fillRect(8, Math.max(0, 2 + bob - lift), 2, Math.min(6, 5 + reach));
+    else ctx.fillRect(8, 10 + bob, 2, Math.min(5, 4 + reach));
+  }
+
+  if (visual.weapon === 'pistol' && attack?.flash) {
+    ctx.fillStyle = '#fff2a8';
+    if (visual.dir === 'side') ctx.fillRect(15, 8 + bob + lift, 1, 2);
+    else if (visual.dir === 'up') ctx.fillRect(7, Math.max(0, 1 + bob), 3, 2);
+    else ctx.fillRect(7, 14 + bob, 3, 2);
   }
 }
 
-export function playerGraphic(
-  dir: FacingDir,
-  flipX: boolean,
-  walkFrame: number,
-  weapon: WeaponId,
-  attacking: boolean,
-  hurt: boolean,
-): Canvas {
+export function playerGraphic(visual: PlayerVisual): Canvas {
   return pixelGraphic(16, 16, (ctx) => {
-    if (flipX) {
+    if (visual.flipX) {
       ctx.translate(16, 0);
       ctx.scale(-1, 1);
     }
-    drawPlayerBody(ctx, dir, walkFrame, attacking);
-    drawWeapon(ctx, dir, weapon, attacking);
-    if (hurt) {
+    drawPlayerBody(ctx, visual);
+    drawWeapon(ctx, visual);
+    if (visual.hurt) {
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.fillRect(2, 1, 12, 14);
     }
