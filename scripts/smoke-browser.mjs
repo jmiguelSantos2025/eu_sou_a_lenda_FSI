@@ -104,6 +104,31 @@ async function run() {
 
     await page.evaluate(() => {
       const scene = window.euSouALenda.game.currentScene;
+      scene.player.pos.x = 168;
+      scene.player.pos.y = 456;
+    });
+    await page.waitForTimeout(300);
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(300);
+    const storyStarted = await page.evaluate(() => {
+      const scene = window.euSouALenda.game.currentScene;
+      return {
+        active: scene.dialogue.active,
+        visible: scene.dialogueBox.visible,
+        npcs: scene.npcs.length,
+      };
+    });
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('KeyE');
+      await page.waitForTimeout(150);
+    }
+    const storyEnded = await page.evaluate(() => {
+      const scene = window.euSouALenda.game.currentScene;
+      return { active: scene.dialogue.active, visible: scene.dialogueBox.visible };
+    });
+
+    await page.evaluate(() => {
+      const scene = window.euSouALenda.game.currentScene;
       scene.player.pos.x = 376;
       scene.player.pos.y = 488;
     });
@@ -162,13 +187,29 @@ async function run() {
     await browser.close();
 
     const relevantErrors = errors.filter((text) => !text.includes('favicon'));
-    const report = { started, night, wave, barricade, combat, victory, defeat, errors: relevantErrors };
+    const report = {
+      started,
+      storyStarted,
+      storyEnded,
+      night,
+      wave,
+      barricade,
+      combat,
+      victory,
+      defeat,
+      errors: relevantErrors,
+    };
     console.log(JSON.stringify(report, null, 2));
 
     const ok =
       started.phase === 'playing' &&
       started.enemies > 0 &&
       started.pickups > 0 &&
+      storyStarted.active &&
+      storyStarted.visible &&
+      storyStarted.npcs === 4 &&
+      !storyEnded.active &&
+      !storyEnded.visible &&
       night.phase === 'night' &&
       night.sleeping === 0 &&
       wave.enemies > started.enemies &&

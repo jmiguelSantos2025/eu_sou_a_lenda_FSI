@@ -47,6 +47,6 @@ export const PLAYER_CONFIG = {
   maxHealth: 100,
   speed: TUNING.player.maxSpeed,
   radius: 7,
-  interactRadius: 22,
+  interactRadius: 14,
   invulnerability: 0.7,
 } as const;

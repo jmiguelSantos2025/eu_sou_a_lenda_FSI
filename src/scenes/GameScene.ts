@@ -37,12 +37,14 @@ import {
 import { PLAYER_CONFIG, PHASE_MODIFIERS, type ThreatModifiers } from '../data/difficulty';
 import { TUNING } from '../data/tuning';
 import { ITEM_ORDER } from '../data/items';
+import { STORY_NPCS } from '../data/story';
 import { WEAPONS, type WeaponId } from '../data/weapons';
 import { Player } from '../entities/Player';
 import { Enemy, type BarricadeTarget, type EnemyContext } from '../entities/Enemy';
 import { Pickup } from '../entities/Pickup';
 import { Projectile } from '../entities/Projectile';
 import { Barricade } from '../entities/Barricade';
+import { Npc } from '../entities/Npc';
 import { renderGround } from '../graphics/tile-renderer';
 import {
   bloodGraphic,
@@ -53,6 +55,7 @@ import {
 } from '../graphics/sprites';
 import { Hud, type HudState } from '../ui/Hud';
 import { Overlay, type EndStats } from '../ui/Overlay';
+import { DialogueBox, type DialogueView } from '../ui/DialogueBox';
 import { LightingOverlay, type LightSource } from '../ui/LightingOverlay';
 import { DebugOverlay } from '../debug/DebugOverlay';
 import { inMeleeArc, segmentCircleHit } from '../systems/combat';
@@ -60,6 +63,8 @@ import { hasLineOfSight } from '../systems/line-of-sight';
 import { findDropPosition } from '../systems/loot';
 import { countAlive } from '../systems/enemy-count';
 import { InputBuffer } from '../systems/input-buffer';
+import { DialogueController } from '../systems/dialogue';
+import { NPC_INTERACT_PADDING, withinInteractRange } from '../systems/interaction';
 import type { GridPoint } from '../core/astar';
 
 type GamePhase = 'intro' | 'playing' | 'victory' | 'defeat';
@@ -81,12 +86,16 @@ export class GameScene extends Scene {
   private overlay!: Overlay;
   private lighting!: LightingOverlay;
   private debug!: DebugOverlay;
+  private dialogueBox!: DialogueBox;
+  private readonly dialogue = new DialogueController();
+  private activeNpc: Npc | null = null;
   private fps = 60;
   private hitStop = 0;
   private readonly attackBuffer = new InputBuffer();
   private readonly rng = new Rng(20261125);
 
   private enemies: Enemy[] = [];
+  private npcs: Npc[] = [];
   private pickups: Pickup[] = [];
   private projectiles: Projectile[] = [];
   private effects: Effect[] = [];
@@ -159,6 +168,7 @@ export class GameScene extends Scene {
     this.player.tick(worldDt, (tx, ty) => this.playerPassable(tx, ty));
     this.updateEnemies(worldDt);
     this.updatePickups(worldDt);
+    this.updateNpcs(worldDt);
     this.updateProjectiles(worldDt);
     this.updateEffects(worldDt);
     this.updateTrickle(dt);
@@ -237,6 +247,12 @@ export class GameScene extends Scene {
       }
     }
 
+    for (const def of STORY_NPCS) {
+      const npc = new Npc(def, tileCenter(def.tile));
+      this.add(npc);
+      this.npcs.push(npc);
+    }
+
     const spawn = tileCenter(DISTRICT.playerSpawn);
     this.player = new Player(spawn, this.bus);
     this.add(this.player);
@@ -291,6 +307,8 @@ export class GameScene extends Scene {
     this.hud = new Hud();
     this.hud.graphics.opacity = 0;
     this.add(this.hud);
+    this.dialogueBox = new DialogueBox();
+    this.add(this.dialogueBox);
     this.overlay = new Overlay();
     this.add(this.overlay);
     this.overlay.show('intro');
@@ -337,6 +355,13 @@ export class GameScene extends Scene {
   private handleInput(): void {
     const keyboard = this.game.input.keyboard;
     const pad = this.activePad();
+
+    if (this.dialogue.active) {
+      this.player.setMove({ x: 0, y: 0 });
+      const advance = keyboard.wasPressed(Keys.KeyE) || Boolean(pad?.wasButtonPressed(Buttons.Face3));
+      if (advance) this.advanceDialogue();
+      return;
+    }
 
     let mx = 0;
     let my = 0;
@@ -447,6 +472,12 @@ export class GameScene extends Scene {
   }
 
   private doInteract(): void {
+    const npc = this.nearestNpc();
+    if (npc) {
+      this.startDialogue(npc);
+      return;
+    }
+
     const pickup = this.nearestPickup();
     if (pickup) {
       const def = pickup.collect();
@@ -475,19 +506,73 @@ export class GameScene extends Scene {
 
   private nearestPickup(): Pickup | null {
     let best: Pickup | null = null;
-    let bestDistance = PLAYER_CONFIG.interactRadius + 4;
+    let bestDistance = Infinity;
     for (const pickup of this.pickups) {
       if (pickup.collected || pickup.isKilled) continue;
+      if (!withinInteractRange(this.player.pos, pickup.pos)) continue;
       const d = distance(
         { x: this.player.pos.x, y: this.player.pos.y },
         { x: pickup.pos.x, y: pickup.pos.y },
       );
-      if (d <= bestDistance && this.hasSight(this.player.pos, pickup.pos)) {
+      if (d < bestDistance && this.hasSight(this.player.pos, pickup.pos)) {
         bestDistance = d;
         best = pickup;
       }
     }
     return best;
+  }
+
+  private nearestNpc(): Npc | null {
+    let best: Npc | null = null;
+    let bestDistance = Infinity;
+    for (const npc of this.npcs) {
+      if (!withinInteractRange(this.player.pos, npc.pos, NPC_INTERACT_PADDING)) continue;
+      const d = distance(
+        { x: this.player.pos.x, y: this.player.pos.y },
+        { x: npc.pos.x, y: npc.pos.y },
+      );
+      if (d < bestDistance && this.hasSight(this.player.pos, npc.pos)) {
+        bestDistance = d;
+        best = npc;
+      }
+    }
+    return best;
+  }
+
+  private startDialogue(npc: Npc): void {
+    this.activeNpc = npc;
+    const first = !npc.talked;
+    this.dialogue.start(first ? npc.def.lines : npc.def.repeatLines);
+    this.player.setMove({ x: 0, y: 0 });
+    this.showDialogueLine();
+    if (!first) return;
+    npc.talked = true;
+  }
+
+  private advanceDialogue(): void {
+    if (this.dialogue.advance()) {
+      this.showDialogueLine();
+      return;
+    }
+    this.endDialogue();
+  }
+
+  private showDialogueLine(): void {
+    const npc = this.activeNpc;
+    if (!npc) return;
+    const view: DialogueView = {
+      name: npc.def.name,
+      role: npc.def.role,
+      text: this.dialogue.line,
+      hint: this.dialogue.isLast ? '[E] encerrar' : '[E] continuar',
+    };
+    this.dialogueBox.show(view);
+  }
+
+  private endDialogue(): void {
+    this.activeNpc = null;
+    this.dialogue.reset();
+    this.dialogueBox.hide();
   }
 
   private nearestBarricadeSpot(): GridPoint | null {
@@ -496,7 +581,7 @@ export class GameScene extends Scene {
       y: Math.floor(this.player.pos.y / TILE_SIZE),
     };
     let best: GridPoint | null = null;
-    let bestDistance = PLAYER_CONFIG.interactRadius + 6;
+    let bestDistance = Infinity;
     for (let dy = -2; dy <= 2; dy++) {
       for (let dx = -2; dx <= 2; dx++) {
         const x = playerTile.x + dx;
@@ -505,8 +590,9 @@ export class GameScene extends Scene {
         if (!isDoorOrWindow(tile)) continue;
         if (this.barricades.has(tileKey(x, y))) continue;
         const center = tileCenter({ x, y });
+        if (!withinInteractRange(this.player.pos, center)) continue;
         const d = distance({ x: this.player.pos.x, y: this.player.pos.y }, center);
-        if (d <= bestDistance && this.hasSight(this.player.pos, center)) {
+        if (d < bestDistance && this.hasSight(this.player.pos, center)) {
           bestDistance = d;
           best = { x, y };
         }
@@ -554,6 +640,10 @@ export class GameScene extends Scene {
     for (const pickup of this.pickups) {
       if (!pickup.isKilled) pickup.tick(dt);
     }
+  }
+
+  private updateNpcs(dt: number): void {
+    for (const npc of this.npcs) npc.tick(dt);
   }
 
   private updateProjectiles(dt: number): void {
@@ -714,6 +804,15 @@ export class GameScene extends Scene {
   }
 
   private updatePrompt(): void {
+    if (this.dialogue.active) {
+      this.prompt = '';
+      return;
+    }
+    const npc = this.nearestNpc();
+    if (npc) {
+      this.prompt = `[E] Falar com ${npc.def.name}`;
+      return;
+    }
     const pickup = this.nearestPickup();
     if (pickup) {
       this.prompt = `[E] Pegar ${pickup.def.label}`;
@@ -845,8 +944,8 @@ export class GameScene extends Scene {
       food: this.player.inventory.food,
       time: `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`,
       phase: this.modifiers.label,
-      prompt: this.phase === 'playing' ? this.prompt : '',
-      message: this.messageTimer > 0 ? this.message : '',
+      prompt: this.phase === 'playing' && !this.dialogue.active ? this.prompt : '',
+      message: this.messageTimer > 0 && !this.dialogue.active ? this.message : '',
       kills: this.kills,
       enemies: countAlive(this.enemies),
       barricades: this.barricades.size,
@@ -890,6 +989,7 @@ export class GameScene extends Scene {
   private endGame(victory: boolean): void {
     if (this.phase === 'victory' || this.phase === 'defeat') return;
     this.phase = victory ? 'victory' : 'defeat';
+    this.endDialogue();
     const stats = this.stats();
     this.overlay.show(victory ? 'victory' : 'defeat', stats);
     if (victory) this.bus.emit('game:victory', { elapsed: this.clock.elapsed });
