@@ -11,7 +11,8 @@ import { moveCircle, type TilePassable } from '../systems/collision';
 import { approachVelocity } from '../systems/movement';
 import { TILE_SIZE } from '../data/config';
 import { TUNING } from '../data/tuning';
-import { facingFromVector, playerGraphic, type FacingDir } from '../graphics/sprites';
+import { playerGraphic } from '../graphics/sprites';
+import { AnimationController } from './animation';
 
 export type PlayerState = 'idle' | 'walk' | 'attack' | 'hurt' | 'dead';
 
@@ -32,6 +33,7 @@ export class Player extends Actor {
   readonly inventory: PlayerInventory = { ...STARTING_INVENTORY };
   readonly radius = PLAYER_CONFIG.radius;
   readonly state: StateMachine<Player, PlayerState>;
+  readonly animation = new AnimationController();
   weapon: WeaponId = 'fists';
   facing: Vec2 = { x: 0, y: 1 };
 
@@ -41,8 +43,6 @@ export class Player extends Actor {
   private attackAnim = 0;
   private hurtTimer = 0;
   private invulnTimer = 0;
-  private walkTimer = 0;
-  private walkFrame = 0;
   private visualKey = '';
 
   constructor(
@@ -82,11 +82,11 @@ export class Player extends Actor {
   }
 
   get animationFrame(): number {
-    return this.walkFrame;
+    return this.animation.snapshot.frame;
   }
 
   get visualState(): string {
-    return this.state.current;
+    return this.animation.snapshot.state;
   }
 
   setMove(dir: Vec2): void {
@@ -101,6 +101,7 @@ export class Player extends Actor {
 
     if (this.isDead) {
       this.state.transition('dead');
+      this.syncAnimation(dt);
       this.refreshVisual();
       return;
     }
@@ -153,17 +154,7 @@ export class Player extends Actor {
       this.state.transition('idle');
     }
 
-    if (this.state.current === 'walk') {
-      this.walkTimer += dt;
-      if (this.walkTimer >= TUNING.animation.playerWalkFrame) {
-        this.walkTimer = 0;
-        this.walkFrame = (this.walkFrame + 1) % 2;
-      }
-    } else {
-      this.walkTimer = 0;
-      this.walkFrame = 0;
-    }
-
+    this.syncAnimation(dt);
     this.z = this.pos.y;
     this.refreshVisual();
   }
@@ -176,6 +167,7 @@ export class Player extends Actor {
     this.attackCooldown = weapon.cooldown;
     this.attackAnim = weapon.id === 'pistol' ? 0.12 : 0.18;
     this.state.transition('attack');
+    this.syncAnimation(0);
     this.bus.emit('player:attack', {
       pos: { x: this.pos.x, y: this.pos.y },
       weapon: weapon.id,
@@ -218,6 +210,7 @@ export class Player extends Actor {
       this.state.transition('dead');
       this.bus.emit('player:died', { elapsed: 0 });
     }
+    this.syncAnimation(0);
     this.refreshVisual(true);
     return applied;
   }
@@ -284,12 +277,31 @@ export class Player extends Actor {
     this.pos.y = result.pos.y;
   }
 
+  private syncAnimation(dt: number): void {
+    this.animation.update(dt, {
+      state: this.state.current,
+      velocity: this.velocityValue,
+      facing: this.facing,
+      maxSpeed: PLAYER_CONFIG.speed,
+      attacking: this.attackAnim > 0,
+    });
+  }
+
   private refreshVisual(force = false): void {
-    const dir = facingFromVector(this.facing.x, this.facing.y) as FacingDir;
+    const anim = this.animation.snapshot;
     const hurt = this.hurtTimer > 0 && Math.floor(this.hurtTimer * 40) % 2 === 0;
-    const key = `${dir}|${this.weapon}|${this.state.current}|${this.walkFrame}|${hurt}`;
+    const key = `${anim.state}|${anim.dir}|${anim.flipX}|${anim.frame}|${this.weapon}|${hurt}`;
     if (!force && key === this.visualKey) return;
     this.visualKey = key;
-    this.graphics.use(playerGraphic(dir, this.walkFrame, this.weapon, this.isAttacking, hurt));
+    this.graphics.use(
+      playerGraphic(
+        anim.dir,
+        anim.flipX,
+        anim.frame,
+        this.weapon,
+        anim.state === 'attack',
+        hurt,
+      ),
+    );
   }
 }

@@ -11,7 +11,8 @@ import { ENEMIES, type EnemyDef, type EnemyKind } from '../data/enemies';
 import { scaledDamage } from '../systems/combat';
 import { moveCircle } from '../systems/collision';
 import { applyKnockback } from '../systems/combat';
-import { enemyGraphic, facingFromVector } from '../graphics/sprites';
+import { enemyGraphic } from '../graphics/sprites';
+import { AnimationController } from './animation';
 
 export type EnemyState = 'sleeping' | 'alerted' | 'chase' | 'attack' | 'hurt' | 'dead';
 
@@ -41,6 +42,7 @@ export class Enemy extends Actor {
   readonly health: Health;
   readonly radius: number;
   readonly state: StateMachine<Enemy, EnemyState>;
+  readonly animation = new AnimationController();
   readonly speed: number;
   readonly attackDamage: number;
 
@@ -56,9 +58,8 @@ export class Enemy extends Actor {
   private hurtTimer = 0;
   private deadTimer = 0;
   private timeAlive = 0;
-  private walkTimer = 0;
-  private walkFrame = 0;
   private visualKey = '';
+  private velocityValue: Vec2 = { x: 0, y: 0 };
   private facing: Vec2 = { x: 0, y: 1 };
   private knockback: Vec2 = { x: 0, y: 0 };
   private barricadeBlocked = false;
@@ -82,7 +83,7 @@ export class Enemy extends Actor {
     this.attackDamage = scaledDamage(this.def.damage, modifiers.damage);
     this.state = new StateMachine<Enemy, EnemyState>(awake ? 'chase' : 'sleeping', {}, this);
     this.scale = new Vector(this.def.scale, this.def.scale);
-    this.refreshVisual(true);
+    this.finish(0, true);
   }
 
   get isDead(): boolean {
@@ -98,7 +99,7 @@ export class Enemy extends Actor {
   }
 
   get animationFrame(): number {
-    return this.walkFrame;
+    return this.animation.snapshot.frame;
   }
 
   get facingDir(): Vec2 {
@@ -134,24 +135,27 @@ export class Enemy extends Actor {
     } else {
       this.state.transition('hurt');
     }
-    this.refreshVisual(true);
+    this.finish(0, true);
     return applied;
   }
 
   tick(dt: number, ctx: EnemyContext): void {
     this.timeAlive += dt;
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.velocityValue = { x: 0, y: 0 };
 
     if (this.state.current === 'dead') {
       this.deadTimer += dt;
       this.graphics.opacity = Math.max(0, 1 - this.deadTimer / 0.7);
-      this.z = this.pos.y;
+      this.finish(dt);
       return;
     }
 
     if (this.hurtTimer > 0) {
       this.hurtTimer -= dt;
       if (this.knockback.x !== 0 || this.knockback.y !== 0) {
+        const beforeX = this.pos.x;
+        const beforeY = this.pos.y;
         const result = moveCircle(
           { x: this.pos.x, y: this.pos.y },
           { x: this.knockback.x * dt * 6, y: this.knockback.y * dt * 6 },
@@ -161,6 +165,10 @@ export class Enemy extends Actor {
         );
         this.pos.x = result.pos.x;
         this.pos.y = result.pos.y;
+        this.velocityValue = {
+          x: (this.pos.x - beforeX) / Math.max(dt, 0.0001),
+          y: (this.pos.y - beforeY) / Math.max(dt, 0.0001),
+        };
         this.knockback = {
           x: this.knockback.x * Math.max(0, 1 - dt * 8),
           y: this.knockback.y * Math.max(0, 1 - dt * 8),
@@ -170,8 +178,7 @@ export class Enemy extends Actor {
         this.state.transition('chase');
         this.pathTimer = 0;
       }
-      this.z = this.pos.y;
-      this.refreshVisual();
+      this.finish(dt);
       return;
     }
 
@@ -185,8 +192,7 @@ export class Enemy extends Actor {
       ) {
         this.wake();
       }
-      this.z = this.pos.y;
-      this.refreshVisual();
+      this.finish(dt);
       return;
     }
 
@@ -195,15 +201,13 @@ export class Enemy extends Actor {
     if (this.state.current === 'alerted') {
       this.recover -= dt;
       if (this.recover <= 0) this.state.transition('chase');
-      this.z = this.pos.y;
-      this.refreshVisual();
+      this.finish(dt);
       return;
     }
 
     if (this.state.current === 'attack') {
       this.handleAttack(dt, ctx);
-      this.z = this.pos.y;
-      this.refreshVisual();
+      this.finish(dt);
       return;
     }
 
@@ -215,28 +219,30 @@ export class Enemy extends Actor {
       }
       const toPlayer = distance({ x: this.pos.x, y: this.pos.y }, ctx.playerPos);
       if (toPlayer <= this.def.attackRange + ctx.playerRadius + 2) {
-        this.startAttack('player');
-        return;
+        this.facing = normalize({ x: ctx.playerPos.x - this.pos.x, y: ctx.playerPos.y - this.pos.y });
+        if (this.startAttack('player')) return;
       }
       if (this.barricadeBlocked) {
         const barricade = ctx.findBarricade({ x: this.pos.x, y: this.pos.y });
         if (barricade) {
           const barricadeDist = distance({ x: this.pos.x, y: this.pos.y }, barricade.pos);
           if (barricadeDist <= this.def.attackRange + 10) {
-            this.startAttack('barricade', barricade.tile);
-            return;
+            this.facing = normalize({
+              x: barricade.pos.x - this.pos.x,
+              y: barricade.pos.y - this.pos.y,
+            });
+            if (this.startAttack('barricade', barricade.tile)) return;
           }
         }
       }
       this.moveAlongPath(dt, ctx);
     }
 
-    this.z = this.pos.y;
-    this.refreshVisual();
+    this.finish(dt);
   }
 
-  private startAttack(kind: 'player' | 'barricade', tile?: GridPoint): void {
-    if (this.attackCooldown > 0) return;
+  private startAttack(kind: 'player' | 'barricade', tile?: GridPoint): boolean {
+    if (this.attackCooldown > 0) return false;
     this.state.transition('attack');
     this.attackKind = kind;
     this.attackTile = tile ?? null;
@@ -244,6 +250,7 @@ export class Enemy extends Actor {
     this.recover = 0.28;
     this.struck = false;
     this.attackCooldown = this.def.attackCooldown;
+    return true;
   }
 
   private handleAttack(dt: number, ctx: EnemyContext): void {
@@ -291,6 +298,8 @@ export class Enemy extends Actor {
     }
 
     if (this.path.length === 0) return;
+    const beforeX = this.pos.x;
+    const beforeY = this.pos.y;
     const waypoint = this.path[0] as GridPoint;
     const target = {
       x: waypoint.x * TILE_SIZE + TILE_SIZE / 2,
@@ -310,19 +319,16 @@ export class Enemy extends Actor {
     );
     this.pos.x = result.pos.x;
     this.pos.y = result.pos.y;
+    this.velocityValue = {
+      x: (this.pos.x - beforeX) / Math.max(dt, 0.0001),
+      y: (this.pos.y - beforeY) / Math.max(dt, 0.0001),
+    };
     if (result.blockedX || result.blockedY) {
       this.path = [];
       this.pathTimer = 0;
     } else if (dist <= step + 0.0001) {
       this.path.shift();
     }
-
-    this.walkTimer += dt;
-    if (this.walkTimer >= 0.18) {
-      this.walkTimer = 0;
-      this.walkFrame = (this.walkFrame + 1) % 2;
-    }
-    this.z = this.pos.y;
   }
 
   private recomputePath(ctx: EnemyContext, playerTile: GridPoint): void {
@@ -368,14 +374,34 @@ export class Enemy extends Actor {
     });
   }
 
+  private finish(dt: number, force = false): void {
+    this.animation.update(dt, {
+      state: this.state.current,
+      velocity: this.velocityValue,
+      facing: this.facing,
+      maxSpeed: this.speed,
+      attacking: this.state.current === 'attack',
+      sleeping: this.state.current === 'sleeping',
+    });
+    this.z = this.pos.y;
+    this.refreshVisual(force);
+  }
+
   private refreshVisual(force = false): void {
-    const dir = facingFromVector(this.facing.x, this.facing.y);
+    const anim = this.animation.snapshot;
     const hurt = this.hurtTimer > 0;
-    const key = `${dir}|${this.state.current}|${this.walkFrame}|${hurt}`;
+    const key = `${anim.state}|${anim.dir}|${anim.flipX}|${anim.frame}|${hurt}`;
     if (!force && key === this.visualKey) return;
     this.visualKey = key;
     this.graphics.use(
-      enemyGraphic(this.kind, dir, this.walkFrame, this.state.current === 'sleeping', hurt),
+      enemyGraphic(
+        this.kind,
+        anim.dir,
+        anim.flipX,
+        anim.frame,
+        anim.state === 'sleeping',
+        hurt,
+      ),
     );
   }
 }
