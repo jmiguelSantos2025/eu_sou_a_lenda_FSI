@@ -2,6 +2,7 @@ import { ScreenElement, Vector } from 'excalibur';
 import type { Canvas } from 'excalibur';
 import { VIEW_HEIGHT, VIEW_WIDTH } from '../data/config';
 import { pixelGraphic } from '../graphics/sprites';
+import { blinkVisible } from './blink';
 
 export type OverlayMode = 'intro' | 'victory' | 'defeat';
 
@@ -16,6 +17,8 @@ export class Overlay extends ScreenElement {
   private mode: OverlayMode = 'intro';
   private stats: EndStats = { time: '06:00', kills: 0, enemies: 0, barricades: 0 };
   private readonly graphic: Canvas;
+  private elapsed = 0;
+  private blinkOn = true;
 
   constructor() {
     super({ pos: new Vector(0, 0), z: 30000 });
@@ -27,12 +30,25 @@ export class Overlay extends ScreenElement {
   show(mode: OverlayMode, stats?: EndStats): void {
     this.mode = mode;
     if (stats) this.stats = stats;
+    if (mode === 'intro') {
+      this.elapsed = 0;
+      this.blinkOn = true;
+    }
     this.graphic.flagDirty();
     this.graphics.opacity = 1;
   }
 
   hide(): void {
     this.graphics.opacity = 0;
+  }
+
+  tick(dt: number): void {
+    if (this.mode !== 'intro' || this.graphics.opacity === 0) return;
+    this.elapsed += dt;
+    const next = blinkVisible(this.elapsed);
+    if (next === this.blinkOn) return;
+    this.blinkOn = next;
+    this.graphic.flagDirty();
   }
 
   get isHidden(): boolean {
@@ -71,8 +87,7 @@ export class Overlay extends ScreenElement {
       this.centerText(ctx, 'E interagir/barricar   Q trocar arma', 103, '7px monospace', '#e8e0c8');
       this.centerText(ctx, 'H bandagem   F comida   ENTER comecar', 114, '7px monospace', '#e8e0c8');
       this.centerText(ctx, 'O dia termina em 4 minutos.', 134, '7px monospace', '#8f8875');
-      const blink = Math.floor(Date.now() / 450) % 2 === 0;
-      if (blink) this.centerText(ctx, 'PRESSIONE ENTER', 154, 'bold 9px monospace', '#f0e6b8');
+      if (this.blinkOn) this.centerText(ctx, 'PRESSIONE ENTER', 154, 'bold 9px monospace', '#f0e6b8');
       return;
     }
 

@@ -39,3 +39,23 @@ export function applyKnockback(pos: Vec2, origin: Vec2, strength: number): Vec2 
   const dir = normalize(offset);
   return { x: dir.x * strength, y: dir.y * strength };
 }
+
+export function segmentCircleHit(
+  from: Vec2,
+  to: Vec2,
+  center: Vec2,
+  radius: number,
+): boolean {
+  const abx = to.x - from.x;
+  const aby = to.y - from.y;
+  const lengthSq = abx * abx + aby * aby;
+  const t =
+    lengthSq <= 0.0001
+      ? 0
+      : Math.max(0, Math.min(1, ((center.x - from.x) * abx + (center.y - from.y) * aby) / lengthSq));
+  const closestX = from.x + abx * t;
+  const closestY = from.y + aby * t;
+  const dx = center.x - closestX;
+  const dy = center.y - closestY;
+  return dx * dx + dy * dy <= radius * radius;
+}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { applyKnockback, inMeleeArc, projectileHits, scaledDamage } from '../src/systems/combat';
+import {
+  applyKnockback,
+  inMeleeArc,
+  projectileHits,
+  scaledDamage,
+  segmentCircleHit,
+} from '../src/systems/combat';
 
 describe('combat', () => {
   it('acerta alvo dentro do arco frontal', () => {
@@ -18,6 +24,11 @@ describe('combat', () => {
   it('detecta colisão de projétil', () => {
     expect(projectileHits({ x: 0, y: 0 }, 2, { x: 3, y: 0 }, 2)).toBe(true);
     expect(projectileHits({ x: 0, y: 0 }, 1, { x: 10, y: 0 }, 2)).toBe(false);
+  });
+
+  it('detecta alvo entre a posicao anterior e a nova do projetil', () => {
+    expect(segmentCircleHit({ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 10, y: 0 }, 3)).toBe(true);
+    expect(segmentCircleHit({ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 10, y: 10 }, 3)).toBe(false);
   });
 
   it('aplica dano escalado e knockback', () => {
