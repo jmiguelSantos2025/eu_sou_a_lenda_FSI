@@ -399,6 +399,13 @@ export function nestGraphic(): Canvas {
   });
 }
 
+export function particleGraphic(color: string, size = 2): Canvas {
+  return pixelGraphic(size, size, (ctx) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, size, size);
+  });
+}
+
 export function bloodGraphic(): Canvas {
   return pixelGraphic(10, 8, (ctx) => {
     ctx.fillStyle = 'rgba(107,32,32,0.8)';

@@ -7,7 +7,7 @@ import { normalize, type Vec2 } from '../core/math';
 import { PLAYER_CONFIG, STARTING_INVENTORY } from '../data/difficulty';
 import { ITEMS, type ItemKind } from '../data/items';
 import { WEAPONS, WEAPON_ORDER, type WeaponDef, type WeaponId } from '../data/weapons';
-import { moveCircle, type TilePassable } from '../systems/collision';
+import { moveCircle, type TileBounds, type TilePassable } from '../systems/collision';
 import { approachVelocity } from '../systems/movement';
 import { TILE_SIZE } from '../data/config';
 import { TUNING } from '../data/tuning';
@@ -99,7 +99,7 @@ export class Player extends Actor {
     this.moveDir = normalize(dir);
   }
 
-  tick(dt: number, passable: TilePassable): void {
+  tick(dt: number, passable: TilePassable, bounds?: TileBounds): void {
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.attackAnim = Math.max(0, this.attackAnim - dt);
     this.hurtTimer = Math.max(0, this.hurtTimer - dt);
@@ -137,6 +137,7 @@ export class Player extends Actor {
       this.radius,
       TILE_SIZE,
       passable,
+      bounds,
     );
     this.pos.x = result.pos.x;
     this.pos.y = result.pos.y;
@@ -188,7 +189,7 @@ export class Player extends Actor {
     return weapon;
   }
 
-  takeDamage(amount: number, from: Vec2, passable: TilePassable): number {
+  takeDamage(amount: number, from: Vec2, passable: TilePassable, bounds?: TileBounds): number {
     if (this.isDead || this.invulnTimer > 0) return 0;
     const applied = this.health.damage(amount);
     if (applied <= 0) return 0;
@@ -205,6 +206,7 @@ export class Player extends Actor {
       this.radius,
       TILE_SIZE,
       passable,
+      bounds,
     );
     this.pos.x = result.pos.x;
     this.pos.y = result.pos.y;
@@ -271,7 +273,7 @@ export class Player extends Actor {
     this.velocityValue = { x: 0, y: 0 };
   }
 
-  applyRecoil(distance: number, passable: TilePassable): void {
+  applyRecoil(distance: number, passable: TilePassable, bounds?: TileBounds): void {
     const delta = { x: -this.facing.x * distance, y: -this.facing.y * distance };
     const result = moveCircle(
       { x: this.pos.x, y: this.pos.y },
@@ -279,6 +281,7 @@ export class Player extends Actor {
       this.radius,
       TILE_SIZE,
       passable,
+      bounds,
     );
     this.pos.x = result.pos.x;
     this.pos.y = result.pos.y;

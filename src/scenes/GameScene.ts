@@ -20,6 +20,7 @@ import {
   DISTRICT,
   isDoorOrWindow,
   isEnemyPassableTile,
+  solidBoundsForTile,
   isPlayerPassableTile,
   tileAt,
   tileCenter,
@@ -49,6 +50,7 @@ import { renderGround } from '../graphics/tile-renderer';
 import {
   bloodGraphic,
   carGraphic,
+  particleGraphic,
   lampGraphic,
   nestGraphic,
   treeGraphic,
@@ -60,6 +62,7 @@ import { LightingOverlay, type LightSource } from '../ui/LightingOverlay';
 import { DebugOverlay } from '../debug/DebugOverlay';
 import { inMeleeArc, segmentCircleHit } from '../systems/combat';
 import { hasLineOfSight } from '../systems/line-of-sight';
+import type { TileBounds } from '../systems/collision';
 import { findDropPosition } from '../systems/loot';
 import { countAlive } from '../systems/enemy-count';
 import { InputBuffer } from '../systems/input-buffer';
@@ -72,6 +75,9 @@ type GamePhase = 'intro' | 'playing' | 'victory' | 'defeat';
 interface Effect {
   actor: Actor;
   life: number;
+  maxLife: number;
+  velocity?: Vec2;
+  gravity?: number;
 }
 
 const tileKey = (x: number, y: number): string => `${x},${y}`;
@@ -165,7 +171,7 @@ export class GameScene extends Scene {
     this.handleInput();
     const worldDt = this.hitStop > 0 ? dt * 0.15 : dt;
     this.hitStop = Math.max(0, this.hitStop - dt);
-    this.player.tick(worldDt, (tx, ty) => this.playerPassable(tx, ty));
+    this.player.tick(worldDt, (tx, ty) => this.playerPassable(tx, ty), this.tileBounds);
     this.updateEnemies(worldDt);
     this.updatePickups(worldDt);
     this.updateNpcs(worldDt);
@@ -333,6 +339,9 @@ export class GameScene extends Scene {
     return isPlayerPassableTile(tileAt(DISTRICT, tx, ty));
   }
 
+  private readonly tileBounds: TileBounds = (tx, ty) =>
+    solidBoundsForTile(tileAt(DISTRICT, tx, ty));
+
   private playerSightPassable(tx: number, ty: number): boolean {
     return this.playerPassable(tx, ty) && !this.barricades.has(tileKey(tx, ty));
   }
@@ -432,7 +441,11 @@ export class GameScene extends Scene {
       );
       this.add(projectile);
       this.projectiles.push(projectile);
-      this.player.applyRecoil(TUNING.juice.recoil, (tx, ty) => this.playerPassable(tx, ty));
+      this.player.applyRecoil(
+        TUNING.juice.recoil,
+        (tx, ty) => this.playerPassable(tx, ty),
+        this.tileBounds,
+      );
       this.camera.shake(
         TUNING.camera.shake.shot,
         TUNING.camera.shake.shot * 0.7,
@@ -459,7 +472,27 @@ export class GameScene extends Scene {
         }
       }
     }
+    this.spawnMeleeTreeFragments(origin, weapon.range, weapon.arcCos);
     return true;
+  }
+
+  private spawnMeleeTreeFragments(origin: Vec2, range: number, arcCos: number): void {
+    const playerTile = {
+      x: Math.floor(origin.x / TILE_SIZE),
+      y: Math.floor(origin.y / TILE_SIZE),
+    };
+    const reach = Math.ceil(range / TILE_SIZE) + 1;
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const x = playerTile.x + dx;
+        const y = playerTile.y + dy;
+        if (tileAt(DISTRICT, x, y) !== 'T') continue;
+        const center = tileCenter({ x, y });
+        if (!inMeleeArc(origin, this.player.facing, range, arcCos, center, 8)) continue;
+        this.spawnFragments(center, ['#2f5a36', '#3d6e42', '#2a1d14']);
+        return;
+      }
+    }
   }
 
   private impact(strength: number): void {
@@ -607,6 +640,7 @@ export class GameScene extends Scene {
       playerRadius: this.player.radius,
       playerAlive: !this.player.isDead,
       passable: (tx, ty, ignore) => this.enemyPassable(tx, ty, ignore),
+      bounds: this.tileBounds,
       findBarricade: (from) => this.findBarricade(from),
       damageBarricade: (tile, amount) => this.damageBarricade(tile, amount),
       attackPlayer: (enemy, damage) => {
@@ -614,6 +648,7 @@ export class GameScene extends Scene {
           damage,
           { x: enemy.pos.x, y: enemy.pos.y },
           (tx, ty) => this.playerPassable(tx, ty),
+          this.tileBounds,
         );
         if (applied > 0) {
           this.spawnBlood({ x: this.player.pos.x, y: this.player.pos.y });
@@ -649,6 +684,9 @@ export class GameScene extends Scene {
   private updateProjectiles(dt: number): void {
     for (const projectile of [...this.projectiles]) {
       if (projectile.isKilled) {
+        if (projectile.wasBlocked) {
+          this.spawnImpactFragments({ x: projectile.pos.x, y: projectile.pos.y });
+        }
         this.remove(projectile);
         this.projectiles = this.projectiles.filter((item) => item !== projectile);
         continue;
@@ -690,14 +728,32 @@ export class GameScene extends Scene {
   private projectileBlocked(pos: Vec2): boolean {
     const tx = Math.floor(pos.x / TILE_SIZE);
     const ty = Math.floor(pos.y / TILE_SIZE);
-    if (!isPlayerPassableTile(tileAt(DISTRICT, tx, ty))) return true;
+    const tile = tileAt(DISTRICT, tx, ty);
+    if (!isPlayerPassableTile(tile)) {
+      const bounds = solidBoundsForTile(tile);
+      if (!bounds) return true;
+      const localX = pos.x - tx * TILE_SIZE;
+      const localY = pos.y - ty * TILE_SIZE;
+      return (
+        localX >= bounds.x &&
+        localX <= bounds.x + bounds.width &&
+        localY >= bounds.y &&
+        localY <= bounds.y + bounds.height
+      );
+    }
     return this.barricades.has(tileKey(tx, ty));
   }
 
   private updateEffects(dt: number): void {
     for (const effect of [...this.effects]) {
       effect.life -= dt;
-      effect.actor.graphics.opacity = Math.max(0, effect.life / 0.45);
+      if (effect.velocity) {
+        effect.velocity.y += (effect.gravity ?? 0) * dt;
+        effect.actor.pos.x += effect.velocity.x * dt;
+        effect.actor.pos.y += effect.velocity.y * dt;
+        effect.actor.z = effect.actor.pos.y + 2;
+      }
+      effect.actor.graphics.opacity = Math.max(0, effect.life / effect.maxLife);
       if (effect.life <= 0) {
         this.remove(effect.actor);
         this.effects = this.effects.filter((item) => item !== effect);
@@ -770,6 +826,7 @@ export class GameScene extends Scene {
     const barricade = this.barricades.get(key);
     if (!barricade) return;
     const destroyed = barricade.damage(amount);
+    this.spawnFragments({ x: barricade.pos.x, y: barricade.pos.y }, ['#8a5a2b', '#a9713a', '#5a3a1e']);
     if (destroyed) {
       this.barricades.delete(key);
       this.remove(barricade);
@@ -786,7 +843,59 @@ export class GameScene extends Scene {
     });
     actor.graphics.use(bloodGraphic());
     this.add(actor);
-    this.effects.push({ actor, life: 0.45 });
+    this.effects.push({ actor, life: 0.45, maxLife: 0.45 });
+    this.spawnParticles(pos, ['#c8402f', '#8f1f1f', '#e06a4a'], 6, 52, 150, 0.45);
+  }
+
+  private spawnImpactFragments(pos: Vec2): void {
+    const tx = Math.floor(pos.x / TILE_SIZE);
+    const ty = Math.floor(pos.y / TILE_SIZE);
+    if (this.barricades.has(tileKey(tx, ty))) {
+      this.spawnFragments(pos, ['#8a5a2b', '#a9713a', '#5a3a1e']);
+      return;
+    }
+    const tile = tileAt(DISTRICT, tx, ty);
+    if (tile === 'T') {
+      this.spawnFragments(pos, ['#2f5a36', '#3d6e42', '#2a1d14']);
+      return;
+    }
+    if (tile === 'C') {
+      this.spawnFragments(pos, ['#8fa3ad', '#5c3a3a', '#6d4747']);
+      return;
+    }
+    this.spawnFragments(pos, ['#6b5548', '#3a2d27', '#8a7a6a']);
+  }
+
+  private spawnFragments(pos: Vec2, colors: readonly string[]): void {
+    this.spawnParticles(pos, colors, 4, 62, 170, 0.38);
+  }
+
+  private spawnParticles(
+    pos: Vec2,
+    colors: readonly string[],
+    count: number,
+    speed: number,
+    gravity: number,
+    life: number,
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const angle = this.rng.range(0, Math.PI * 2);
+      const velocity = this.rng.range(speed * 0.35, speed);
+      const actor = new Actor({
+        pos: new Vector(pos.x, pos.y),
+        z: pos.y + 2,
+        collisionType: CollisionType.PreventCollision,
+      });
+      actor.graphics.use(particleGraphic(this.rng.pick(colors), 2));
+      this.add(actor);
+      this.effects.push({
+        actor,
+        life,
+        maxLife: life,
+        velocity: { x: Math.cos(angle) * velocity, y: Math.sin(angle) * velocity - 20 },
+        gravity,
+      });
+    }
   }
 
   private dropPickup(pos: Vec2): void {
@@ -878,7 +987,12 @@ export class GameScene extends Scene {
     const speed = Math.hypot(velocity.x, velocity.y);
 
     const camera = this.camera.pos;
-    const solids: Array<{ x: number; y: number; kind: string }> = [];
+    const solids: Array<{
+      x: number;
+      y: number;
+      kind: string;
+      bounds?: { x: number; y: number; width: number; height: number };
+    }> = [];
     const minX = Math.max(0, Math.floor((camera.x - VIEW_WIDTH / 2 - TILE_SIZE) / TILE_SIZE));
     const maxX = Math.min(MAP_COLS - 1, Math.floor((camera.x + VIEW_WIDTH / 2 + TILE_SIZE) / TILE_SIZE));
     const minY = Math.max(0, Math.floor((camera.y - VIEW_HEIGHT / 2 - TILE_SIZE) / TILE_SIZE));
@@ -886,7 +1000,10 @@ export class GameScene extends Scene {
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
         const kind = tileAt(DISTRICT, x, y);
-        if (kind && !isPlayerPassableTile(kind)) solids.push({ x, y, kind });
+        if (kind && !isPlayerPassableTile(kind)) {
+          const bounds = solidBoundsForTile(kind);
+          solids.push(bounds ? { x, y, kind, bounds } : { x, y, kind });
+        }
       }
     }
 

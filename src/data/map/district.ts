@@ -2,6 +2,7 @@ import rawMap from './district.txt?raw';
 import { TILE_SIZE } from '../config';
 import type { GridPoint } from '../../core/astar';
 import type { Vec2 } from '../../core/math';
+import type { TileSolidBounds } from '../../systems/collision';
 
 export type TileKind =
   '.' | ',' | '=' | '#' | 'F' | 'D' | 'W' | 'T' | 'o' | 'L' | 'C' | 'N' | 'I' | 'S';
@@ -24,6 +25,12 @@ const VALID_TILES = new Set<string>([
 ]);
 
 const PLAYER_SOLID = new Set<string>(['#', 'T', 'C', 'W', 'L']);
+
+export const TREE_TRUNK_BOUNDS: TileSolidBounds = { x: 6, y: 10, width: 4, height: 6 };
+
+export function solidBoundsForTile(tile: TileKind | null): TileSolidBounds | null {
+  return tile === 'T' ? TREE_TRUNK_BOUNDS : null;
+}
 const ENEMY_SOLID = new Set<string>(['#', 'T', 'C', 'L']);
 
 export interface ParsedMap {

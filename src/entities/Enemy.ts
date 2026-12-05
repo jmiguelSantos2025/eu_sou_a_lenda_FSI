@@ -9,7 +9,7 @@ import { hearsNoise, type NoiseEvent } from '../core/noise';
 import { MAP_COLS, MAP_ROWS, TILE_SIZE } from '../data/config';
 import { ENEMIES, type EnemyDef, type EnemyKind } from '../data/enemies';
 import { scaledDamage } from '../systems/combat';
-import { moveCircle } from '../systems/collision';
+import { moveCircle, type TileBounds } from '../systems/collision';
 import { applyKnockback } from '../systems/combat';
 import { enemyGraphic } from '../graphics/sprites';
 import { AnimationController } from './animation';
@@ -26,6 +26,7 @@ export interface EnemyContext {
   playerRadius: number;
   playerAlive: boolean;
   passable: (tx: number, ty: number, ignoreBarricades?: boolean) => boolean;
+  bounds?: TileBounds;
   findBarricade: (from: Vec2) => BarricadeTarget | null;
   damageBarricade: (tile: GridPoint, amount: number) => void;
   attackPlayer: (enemy: Enemy, damage: number) => void;
@@ -162,6 +163,7 @@ export class Enemy extends Actor {
           this.radius,
           TILE_SIZE,
           (tx, ty) => ctx.passable(tx, ty),
+          ctx.bounds,
         );
         this.pos.x = result.pos.x;
         this.pos.y = result.pos.y;
@@ -316,6 +318,7 @@ export class Enemy extends Actor {
       this.radius,
       TILE_SIZE,
       (tx, ty) => ctx.passable(tx, ty),
+      ctx.bounds,
     );
     this.pos.x = result.pos.x;
     this.pos.y = result.pos.y;

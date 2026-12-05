@@ -25,7 +25,12 @@ export interface DebugSnapshot {
   player: DebugActor & { velocity: Vec2; weapon: string; ammo: number };
   enemies: DebugActor[];
   barricades: Array<{ pos: Vec2; health: number; maxHealth: number }>;
-  solids: Array<{ x: number; y: number; kind: string }>;
+  solids: Array<{
+    x: number;
+    y: number;
+    kind: string;
+    bounds?: { x: number; y: number; width: number; height: number };
+  }>;
 }
 
 const EMPTY: DebugSnapshot = {
@@ -93,10 +98,14 @@ export class DebugOverlay extends ScreenElement {
     ctx.clearRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 
     for (const solid of s.solids) {
-      const point = this.screen({ x: solid.x * 16, y: solid.y * 16 });
+      const bounds = solid.bounds ?? { x: 0, y: 0, width: 16, height: 16 };
+      const point = this.screen({
+        x: solid.x * 16 + bounds.x,
+        y: solid.y * 16 + bounds.y,
+      });
       ctx.strokeStyle = 'rgba(214,72,60,0.42)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(point.x + 0.5, point.y + 0.5, 15, 15);
+      ctx.strokeRect(point.x + 0.5, point.y + 0.5, bounds.width - 1, bounds.height - 1);
     }
 
     for (const barricade of s.barricades) {

@@ -8,11 +8,29 @@ export interface MoveResult {
 
 export type TilePassable = (tileX: number, tileY: number) => boolean;
 
+export interface TileSolidBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type TileBounds = (tileX: number, tileY: number) => TileSolidBounds | null;
+
+function circleRectOverlap(pos: Vec2, radius: number, rect: TileSolidBounds): boolean {
+  const closestX = Math.max(rect.x, Math.min(pos.x, rect.x + rect.width));
+  const closestY = Math.max(rect.y, Math.min(pos.y, rect.y + rect.height));
+  const dx = pos.x - closestX;
+  const dy = pos.y - closestY;
+  return dx * dx + dy * dy < radius * radius;
+}
+
 export function circleBlocked(
   pos: Vec2,
   radius: number,
   tileSize: number,
   passable: TilePassable,
+  bounds?: TileBounds,
 ): boolean {
   const minX = Math.floor((pos.x - radius) / tileSize);
   const maxX = Math.floor((pos.x + radius - 0.001) / tileSize);
@@ -20,7 +38,16 @@ export function circleBlocked(
   const maxY = Math.floor((pos.y + radius - 0.001) / tileSize);
   for (let ty = minY; ty <= maxY; ty++) {
     for (let tx = minX; tx <= maxX; tx++) {
-      if (!passable(tx, ty)) return true;
+      if (passable(tx, ty)) continue;
+      const local = bounds?.(tx, ty);
+      if (!local) return true;
+      const rect = {
+        x: tx * tileSize + local.x,
+        y: ty * tileSize + local.y,
+        width: local.width,
+        height: local.height,
+      };
+      if (circleRectOverlap(pos, radius, rect)) return true;
     }
   }
   return false;
@@ -32,6 +59,7 @@ export function moveCircle(
   radius: number,
   tileSize: number,
   passable: TilePassable,
+  bounds?: TileBounds,
 ): MoveResult {
   const distance = Math.hypot(delta.x, delta.y);
   const maxStep = Math.max(1, Math.min(radius, tileSize / 2));
@@ -47,7 +75,7 @@ export function moveCircle(
   for (let step = 0; step < steps; step++) {
     if (!blockedX) {
       const nextX = x + stepX;
-      if (circleBlocked({ x: nextX, y }, radius, tileSize, passable)) {
+      if (circleBlocked({ x: nextX, y }, radius, tileSize, passable, bounds)) {
         blockedX = true;
       } else {
         x = nextX;
@@ -56,7 +84,7 @@ export function moveCircle(
 
     if (!blockedY) {
       const nextY = y + stepY;
-      if (circleBlocked({ x, y: nextY }, radius, tileSize, passable)) {
+      if (circleBlocked({ x, y: nextY }, radius, tileSize, passable, bounds)) {
         blockedY = true;
       } else {
         y = nextY;
