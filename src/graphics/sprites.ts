@@ -2,6 +2,7 @@ import { Canvas } from 'excalibur';
 import type { EnemyKind } from '../data/enemies';
 import type { ItemKind } from '../data/items';
 import type { WeaponId } from '../data/weapons';
+import type { NpcPalette } from '../data/story';
 
 export type FacingDir = 'up' | 'down' | 'side';
 
@@ -168,6 +169,36 @@ export function playerGraphic(visual: PlayerVisual): Canvas {
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.fillRect(2, 1, 12, 14);
     }
+  });
+}
+
+export function npcGraphic(palette: NpcPalette, frame: number): Canvas {
+  const bob = frame % 2 === 1 ? -1 : 0;
+  return pixelGraphic(16, 16, (ctx) => {
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(4, 1 + bob, 8, 7);
+    ctx.fillStyle = palette.hair;
+    ctx.fillRect(4, 1 + bob, 8, 3);
+    ctx.fillStyle = palette.skin;
+    ctx.fillRect(5, 3 + bob, 6, 5);
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(6, 5 + bob, 1, 1);
+    ctx.fillRect(9, 5 + bob, 1, 1);
+    ctx.fillStyle = palette.coat;
+    ctx.fillRect(4, 8 + bob, 8, 5);
+    ctx.fillStyle = palette.coatLight;
+    ctx.fillRect(5, 8 + bob, 2, 4);
+    ctx.fillStyle = palette.accent;
+    ctx.fillRect(4, 8 + bob, 8, 1);
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(3, 8 + bob, 1, 4);
+    ctx.fillRect(12, 8 + bob, 1, 4);
+    ctx.fillStyle = '#2f3540';
+    ctx.fillRect(5, 13, 2, 2);
+    ctx.fillRect(9, 13, 2, 3);
+    ctx.fillStyle = '#1d1d22';
+    ctx.fillRect(5, 15, 2, 1);
+    ctx.fillRect(9, 15, 2, 1);
   });
 }
 
