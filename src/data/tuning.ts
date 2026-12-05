@@ -25,7 +25,9 @@ export const TUNING = {
   },
   animation: {
     playerWalkFrame: 0.14,
+    playerWalkFrames: 4,
     enemyWalkFrame: 0.18,
+    idleBreath: 1.2,
     sleepBreath: 0.9,
   },
 } as const;
