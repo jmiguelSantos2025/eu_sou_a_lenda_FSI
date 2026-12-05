@@ -298,27 +298,23 @@ export class Enemy extends Actor {
     };
     const offset = { x: target.x - this.pos.x, y: target.y - this.pos.y };
     const dist = Math.hypot(offset.x, offset.y);
-    const step = this.speed * dt;
-    if (dist <= step) {
-      this.pos.x = target.x;
-      this.pos.y = target.y;
+    const step = Math.min(this.speed * dt, dist);
+    if (dist > 0.0001) this.facing = normalize(offset);
+    const move = dist > 0.0001 ? normalize(offset) : { x: 0, y: 0 };
+    const result = moveCircle(
+      { x: this.pos.x, y: this.pos.y },
+      { x: move.x * step, y: move.y * step },
+      this.radius,
+      TILE_SIZE,
+      (tx, ty) => ctx.passable(tx, ty),
+    );
+    this.pos.x = result.pos.x;
+    this.pos.y = result.pos.y;
+    if (result.blockedX || result.blockedY) {
+      this.path = [];
+      this.pathTimer = 0;
+    } else if (dist <= step + 0.0001) {
       this.path.shift();
-    } else {
-      const dir = normalize(offset);
-      this.facing = dir;
-      const result = moveCircle(
-        { x: this.pos.x, y: this.pos.y },
-        { x: dir.x * step, y: dir.y * step },
-        this.radius,
-        TILE_SIZE,
-        (tx, ty) => ctx.passable(tx, ty),
-      );
-      this.pos.x = result.pos.x;
-      this.pos.y = result.pos.y;
-      if (result.blockedX && result.blockedY) {
-        this.path = [];
-        this.pathTimer = 0;
-      }
     }
 
     this.walkTimer += dt;
