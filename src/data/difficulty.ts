@@ -1,5 +1,6 @@
 import type { DayPhase } from '../core/game-clock';
 import type { EnemyKind } from './enemies';
+import { TUNING } from './tuning';
 
 export interface ThreatModifiers {
   spawnInterval: number;
@@ -44,7 +45,7 @@ export const STARTING_INVENTORY = {
 
 export const PLAYER_CONFIG = {
   maxHealth: 100,
-  speed: 62,
+  speed: TUNING.player.maxSpeed,
   radius: 7,
   interactRadius: 22,
   invulnerability: 0.7,
