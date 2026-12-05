@@ -1,5 +1,6 @@
 import { Actor, CollisionType, Vector } from 'excalibur';
 import { normalize, type Vec2 } from '../core/math';
+import { sweepPoint } from '../systems/collision';
 import { projectileGraphic } from '../graphics/sprites';
 
 export class Projectile extends Actor {
@@ -24,10 +25,16 @@ export class Projectile extends Actor {
 
   tick(dt: number, blocked: (pos: Vec2) => boolean): void {
     if (this.isKilled) return;
-    this.pos.x += this.direction.x * this.speed * dt;
-    this.pos.y += this.direction.y * this.speed * dt;
+    const result = sweepPoint(
+      { x: this.pos.x, y: this.pos.y },
+      { x: this.direction.x * this.speed * dt, y: this.direction.y * this.speed * dt },
+      this.radius,
+      blocked,
+    );
+    this.pos.x = result.pos.x;
+    this.pos.y = result.pos.y;
     this.life -= dt;
     this.z = this.pos.y;
-    if (this.life <= 0 || blocked({ x: this.pos.x, y: this.pos.y })) this.kill();
+    if (this.life <= 0 || result.blocked) this.kill();
   }
 }

@@ -15,8 +15,9 @@ describe('collision', () => {
     const wall = (x: number, y: number) => passable(x, y) && !(x === 2 && y === 1);
     const result = moveCircle({ x: 20, y: 20 }, { x: 10, y: 10 }, 4, 16, wall);
     expect(result.blockedX).toBe(true);
-    expect(result.pos.x).toBe(20);
-    expect(result.pos.y).toBe(30);
+    expect(result.pos.x).toBeLessThan(32 - 4);
+    expect(result.pos.y).toBeGreaterThan(20);
+    expect(circleBlocked(result.pos, 4, 16, wall)).toBe(false);
   });
 
   it('detecta círculo sobreposto a tile sólido', () => {

@@ -159,7 +159,7 @@ export class Player extends Actor {
     return weapon;
   }
 
-  takeDamage(amount: number, from: Vec2, passable?: TilePassable): number {
+  takeDamage(amount: number, from: Vec2, passable: TilePassable): number {
     if (this.isDead || this.invulnTimer > 0) return 0;
     const applied = this.health.damage(amount);
     if (applied <= 0) return 0;
@@ -170,20 +170,15 @@ export class Player extends Actor {
     const dy = this.pos.y - from.y;
     const len = Math.hypot(dx, dy) || 1;
     const delta = { x: (dx / len) * 6, y: (dy / len) * 6 };
-    if (passable) {
-      const result = moveCircle(
-        { x: this.pos.x, y: this.pos.y },
-        delta,
-        this.radius,
-        TILE_SIZE,
-        passable,
-      );
-      this.pos.x = result.pos.x;
-      this.pos.y = result.pos.y;
-    } else {
-      this.pos.x += delta.x;
-      this.pos.y += delta.y;
-    }
+    const result = moveCircle(
+      { x: this.pos.x, y: this.pos.y },
+      delta,
+      this.radius,
+      TILE_SIZE,
+      passable,
+    );
+    this.pos.x = result.pos.x;
+    this.pos.y = result.pos.y;
     this.bus.emit('player:hurt', {
       amount: applied,
       health: this.health.current,
