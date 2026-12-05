@@ -3,7 +3,7 @@ import type { EnemyKind } from '../data/enemies';
 import type { ItemKind } from '../data/items';
 import type { WeaponId } from '../data/weapons';
 
-export type FacingDir = 'up' | 'down' | 'left' | 'right';
+export type FacingDir = 'up' | 'down' | 'side';
 
 export function pixelGraphic(
   width: number,
@@ -14,7 +14,7 @@ export function pixelGraphic(
 }
 
 export function facingFromVector(x: number, y: number): FacingDir {
-  if (Math.abs(x) > Math.abs(y)) return x < 0 ? 'left' : 'right';
+  if (Math.abs(x) > Math.abs(y)) return 'side';
   return y < 0 ? 'up' : 'down';
 }
 
@@ -52,7 +52,7 @@ function drawPlayerBody(
     ctx.fillRect(5, 3, 6, 4);
   } else {
     ctx.fillStyle = OUTLINE;
-    ctx.fillRect(dir === 'left' ? 6 : 8, 5, 1, 1);
+    ctx.fillRect(9, 5, 1, 1);
   }
 
   ctx.fillStyle = JACKET;
@@ -65,8 +65,7 @@ function drawPlayerBody(
 
   if (attacking) {
     ctx.fillStyle = SKIN;
-    if (dir === 'left') ctx.fillRect(1, 8, 3, 2);
-    else if (dir === 'right') ctx.fillRect(12, 8, 3, 2);
+    if (dir === 'side') ctx.fillRect(12, 8, 3, 2);
     else if (dir === 'up') ctx.fillRect(7, 4, 2, 4);
     else ctx.fillRect(7, 12, 2, 4);
   }
@@ -94,13 +93,11 @@ function drawWeapon(
   const reach = attacking ? 3 : 1;
   ctx.fillStyle = weapon === 'bat' ? '#8a5a2b' : '#6d6d75';
   if (weapon === 'bat') {
-    if (dir === 'left') ctx.fillRect(1 - reach, 8, 4, 2);
-    else if (dir === 'right') ctx.fillRect(11, 8, 4 + reach, 2);
+    if (dir === 'side') ctx.fillRect(11, 8, 4 + reach, 2);
     else if (dir === 'up') ctx.fillRect(8, 1, 2, 6 + reach);
     else ctx.fillRect(8, 10, 2, 5 + reach);
   } else {
-    if (dir === 'left') ctx.fillRect(1 - reach, 8, 4, 2);
-    else if (dir === 'right') ctx.fillRect(12, 8, 3 + reach, 2);
+    if (dir === 'side') ctx.fillRect(12, 8, 3 + reach, 2);
     else if (dir === 'up') ctx.fillRect(8, 2, 2, 5 + reach);
     else ctx.fillRect(8, 10, 2, 4 + reach);
   }
@@ -108,12 +105,17 @@ function drawWeapon(
 
 export function playerGraphic(
   dir: FacingDir,
+  flipX: boolean,
   walkFrame: number,
   weapon: WeaponId,
   attacking: boolean,
   hurt: boolean,
 ): Canvas {
   return pixelGraphic(16, 16, (ctx) => {
+    if (flipX) {
+      ctx.translate(16, 0);
+      ctx.scale(-1, 1);
+    }
     drawPlayerBody(ctx, dir, walkFrame, attacking);
     drawWeapon(ctx, dir, weapon, attacking);
     if (hurt) {
@@ -132,36 +134,47 @@ const ENEMY_BODY: Record<EnemyKind, { skin: string; cloth: string; eye: string }
 export function enemyGraphic(
   kind: EnemyKind,
   dir: FacingDir,
+  flipX: boolean,
   frame: number,
   sleeping: boolean,
   hurt: boolean,
 ): Canvas {
   const palette = ENEMY_BODY[kind];
   const step = frame % 2;
+  const breath = sleeping ? step : 0;
   return pixelGraphic(16, 16, (ctx) => {
+    if (flipX) {
+      ctx.translate(16, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.fillStyle = OUTLINE;
-    ctx.fillRect(4, 1, 8, 8);
+    ctx.fillRect(4, 1 + breath, 8, 8);
     ctx.fillStyle = palette.skin;
-    ctx.fillRect(5, 2, 6, 6);
+    ctx.fillRect(5, 2 + breath, 6, 6);
     ctx.fillStyle = '#2a2a2a';
-    ctx.fillRect(4, 1, 8, 2);
+    ctx.fillRect(4, 1 + breath, 8, 2);
     ctx.fillStyle = palette.cloth;
-    ctx.fillRect(4, 8, 8, 5);
+    ctx.fillRect(4, 8 + breath, 8, 5);
     ctx.fillStyle = palette.skin;
-    if (dir === 'left') ctx.fillRect(2, 9, 2, 4);
-    else if (dir === 'right') ctx.fillRect(12, 9, 2, 4);
+    if (dir === 'side') ctx.fillRect(12, 9 + breath, 2, 4);
     else {
-      ctx.fillRect(3, 9, 1, 4);
-      ctx.fillRect(12, 9, 1, 4);
+      ctx.fillRect(3, 9 + breath, 1, 4);
+      ctx.fillRect(12, 9 + breath, 1, 4);
     }
     if (sleeping) {
       ctx.fillStyle = '#3a3a3a';
-      ctx.fillRect(6, 5, 2, 1);
-      ctx.fillRect(9, 5, 2, 1);
+      if (dir === 'side') ctx.fillRect(8, 5 + breath, 2, 1);
+      else {
+        ctx.fillRect(6, 5 + breath, 2, 1);
+        ctx.fillRect(9, 5 + breath, 2, 1);
+      }
     } else {
       ctx.fillStyle = palette.eye;
-      ctx.fillRect(6, 5, 1, 1);
-      ctx.fillRect(9, 5, 1, 1);
+      if (dir === 'side') ctx.fillRect(9, 5 + breath, 1, 1);
+      else {
+        ctx.fillRect(6, 5 + breath, 1, 1);
+        ctx.fillRect(9, 5 + breath, 1, 1);
+      }
     }
     ctx.fillStyle = palette.skin;
     if (step === 0) {
@@ -173,9 +186,9 @@ export function enemyGraphic(
     }
     if (kind === 'axe') {
       ctx.fillStyle = '#8a8a92';
-      ctx.fillRect(13, 7, 2, 5);
+      ctx.fillRect(13, 7 + breath, 2, 5);
       ctx.fillStyle = '#5a3d22';
-      ctx.fillRect(12, 9, 2, 5);
+      ctx.fillRect(12, 9 + breath, 2, 5);
     }
     if (hurt) {
       ctx.fillStyle = 'rgba(255,255,255,0.6)';
