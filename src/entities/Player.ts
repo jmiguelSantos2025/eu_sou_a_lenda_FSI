@@ -74,6 +74,14 @@ export class Player extends Actor {
     return WEAPONS[this.weapon];
   }
 
+  get animationFrame(): number {
+    return this.walkFrame;
+  }
+
+  get visualState(): string {
+    return this.state.current;
+  }
+
   setMove(dir: Vec2): void {
     this.moveDir = normalize(dir);
   }

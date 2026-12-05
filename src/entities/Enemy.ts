@@ -97,6 +97,14 @@ export class Enemy extends Actor {
     return this.state.current === 'dead' && this.deadTimer > 0.7;
   }
 
+  get animationFrame(): number {
+    return this.walkFrame;
+  }
+
+  get facingDir(): Vec2 {
+    return this.facing;
+  }
+
   hear(noise: NoiseEvent): void {
     if (!this.isAsleep) return;
     if (hearsNoise({ x: this.pos.x, y: this.pos.y }, this.def.wakeRadius, noise)) this.wake();

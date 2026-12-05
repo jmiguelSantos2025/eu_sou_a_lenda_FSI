@@ -23,6 +23,14 @@ declare global {
 }
 window.euSouALenda = { game };
 
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key === 'F1') event.preventDefault();
+  },
+  { capture: true },
+);
+
 game.start('game').catch((error: unknown) => {
   console.error('Falha ao iniciar o jogo', error);
 });
