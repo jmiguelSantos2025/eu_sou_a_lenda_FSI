@@ -53,6 +53,7 @@ import {
 import { Hud, type HudState } from '../ui/Hud';
 import { Overlay, type EndStats } from '../ui/Overlay';
 import { LightingOverlay, type LightSource } from '../ui/LightingOverlay';
+import { DebugOverlay } from '../debug/DebugOverlay';
 import { inMeleeArc, projectileHits } from '../systems/combat';
 import type { GridPoint } from '../core/astar';
 
@@ -74,6 +75,10 @@ export class GameScene extends Scene {
   private hud!: Hud;
   private overlay!: Overlay;
   private lighting!: LightingOverlay;
+  private debug!: DebugOverlay;
+  private fps = 60;
+  private hitStop = 0;
+  private playerPrevPos: Vec2 = { x: 0, y: 0 };
   private readonly rng = new Rng(20261125);
 
   private enemies: Enemy[] = [];
@@ -114,10 +119,13 @@ export class GameScene extends Scene {
 
   onPreUpdate(_engine: Engine, elapsed: number): void {
     const dt = Math.min(0.05, elapsed / 1000);
+    this.fps = this.fps * 0.9 + (1 / Math.max(dt, 0.001)) * 0.1;
+    if (this.game.input.keyboard.wasPressed(Keys.F1)) this.debug.toggle();
 
     if (this.phase === 'intro') {
       this.updateLighting();
       this.updateHud();
+      this.updateDebug(dt);
       if (this.startPressed()) {
         this.phase = 'playing';
         this.hud.graphics.opacity = 1;
@@ -131,6 +139,7 @@ export class GameScene extends Scene {
       if (this.restartPressed()) this.restart();
       this.updateLighting();
       this.updateHud();
+      this.updateDebug(dt);
       return;
     }
 
@@ -147,6 +156,7 @@ export class GameScene extends Scene {
     this.updatePrompt();
     this.updateLighting();
     this.updateHud();
+    this.updateDebug(dt);
 
     if (this.player.isDead) this.endGame(false);
     else if (this.clock.isFinished) this.endGame(true);
@@ -221,6 +231,7 @@ export class GameScene extends Scene {
     const spawn = tileCenter(DISTRICT.playerSpawn);
     this.player = new Player(spawn, this.bus);
     this.add(this.player);
+    this.playerPrevPos = { x: spawn.x, y: spawn.y };
 
     this.camera.pos = new Vector(spawn.x, spawn.y);
     this.camera.zoom = 1;
@@ -271,6 +282,8 @@ export class GameScene extends Scene {
     this.overlay = new Overlay();
     this.add(this.overlay);
     this.overlay.show('intro');
+    this.debug = new DebugOverlay();
+    this.add(this.debug);
   }
 
   private subscribe<K extends keyof GameEvents>(
@@ -701,6 +714,70 @@ export class GameScene extends Scene {
       }
     }
     this.lighting.setFrame(alpha, lights);
+  }
+
+  private updateDebug(dt: number): void {
+    if (!this.debug.isVisible) return;
+    const player = this.player;
+    const dx = player.pos.x - this.playerPrevPos.x;
+    const dy = player.pos.y - this.playerPrevPos.y;
+    const velocity = { x: dx / Math.max(dt, 0.0001), y: dy / Math.max(dt, 0.0001) };
+    const speed = Math.hypot(velocity.x, velocity.y);
+    this.playerPrevPos = { x: player.pos.x, y: player.pos.y };
+
+    const camera = this.camera.pos;
+    const solids: Array<{ x: number; y: number; kind: string }> = [];
+    const minX = Math.max(0, Math.floor((camera.x - VIEW_WIDTH / 2 - TILE_SIZE) / TILE_SIZE));
+    const maxX = Math.min(MAP_COLS - 1, Math.floor((camera.x + VIEW_WIDTH / 2 + TILE_SIZE) / TILE_SIZE));
+    const minY = Math.max(0, Math.floor((camera.y - VIEW_HEIGHT / 2 - TILE_SIZE) / TILE_SIZE));
+    const maxY = Math.min(MAP_ROWS - 1, Math.floor((camera.y + VIEW_HEIGHT / 2 + TILE_SIZE) / TILE_SIZE));
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const kind = tileAt(DISTRICT, x, y);
+        if (kind && !isPlayerPassableTile(kind)) solids.push({ x, y, kind });
+      }
+    }
+
+    const time = this.clock.time;
+    this.debug.setSnapshot({
+      fps: this.fps,
+      phase: this.phase,
+      clock: `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`,
+      camera: { x: camera.x, y: camera.y },
+      hitStop: this.hitStop,
+      buffer: '-',
+      player: {
+        pos: { x: player.pos.x, y: player.pos.y },
+        radius: player.radius,
+        state: player.visualState,
+        frame: player.animationFrame,
+        speed,
+        maxSpeed: PLAYER_CONFIG.speed,
+        health: player.health.current,
+        maxHealth: player.health.max,
+        velocity,
+        weapon: player.currentWeapon.name,
+        ammo: player.inventory.ammo,
+      },
+      enemies: this.enemies
+        .filter((enemy) => !enemy.isKilled)
+        .map((enemy) => ({
+          pos: { x: enemy.pos.x, y: enemy.pos.y },
+          radius: enemy.radius,
+          state: enemy.state.current,
+          frame: enemy.animationFrame,
+          speed: enemy.speed,
+          maxSpeed: enemy.speed,
+          health: enemy.health.current,
+          maxHealth: enemy.health.max,
+        })),
+      barricades: [...this.barricades.values()].map((barricade) => ({
+        pos: { x: barricade.pos.x, y: barricade.pos.y },
+        health: barricade.health,
+        maxHealth: barricade.maxHealth,
+      })),
+      solids,
+    });
   }
 
   private updateHud(): void {
