@@ -9,6 +9,7 @@ export class Projectile extends Actor {
   private readonly direction: Vec2;
   private readonly speed: number;
   private life = 1.15;
+  wasBlocked = false;
 
   constructor(pos: Vec2, direction: Vec2, speed: number, damage: number) {
     super({
@@ -34,6 +35,7 @@ export class Projectile extends Actor {
     this.pos.x = result.pos.x;
     this.pos.y = result.pos.y;
     this.life -= dt;
+    this.wasBlocked = result.blocked;
     this.z = this.pos.y;
     if (this.life <= 0 || result.blocked) this.kill();
   }
