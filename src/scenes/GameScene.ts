@@ -54,7 +54,10 @@ import { Hud, type HudState } from '../ui/Hud';
 import { Overlay, type EndStats } from '../ui/Overlay';
 import { LightingOverlay, type LightSource } from '../ui/LightingOverlay';
 import { DebugOverlay } from '../debug/DebugOverlay';
-import { inMeleeArc, projectileHits } from '../systems/combat';
+import { inMeleeArc, segmentCircleHit } from '../systems/combat';
+import { hasLineOfSight } from '../systems/line-of-sight';
+import { findDropPosition } from '../systems/loot';
+import { countAlive } from '../systems/enemy-count';
 import type { GridPoint } from '../core/astar';
 
 type GamePhase = 'intro' | 'playing' | 'victory' | 'defeat';
@@ -123,6 +126,7 @@ export class GameScene extends Scene {
     if (this.game.input.keyboard.wasPressed(Keys.F1)) this.debug.toggle();
 
     if (this.phase === 'intro') {
+      this.overlay.tick(dt);
       this.updateLighting();
       this.updateHud();
       this.updateDebug(dt);
@@ -303,6 +307,14 @@ export class GameScene extends Scene {
     return isPlayerPassableTile(tileAt(DISTRICT, tx, ty));
   }
 
+  private playerSightPassable(tx: number, ty: number): boolean {
+    return this.playerPassable(tx, ty) && !this.barricades.has(tileKey(tx, ty));
+  }
+
+  private hasSight(from: Vec2, to: Vec2): boolean {
+    return hasLineOfSight(from, to, TILE_SIZE, (tx, ty) => this.playerSightPassable(tx, ty));
+  }
+
   private enemyPassable(tx: number, ty: number, ignoreBarricades = false): boolean {
     if (!isEnemyPassableTile(tileAt(DISTRICT, tx, ty))) return false;
     if (!ignoreBarricades && this.barricades.has(tileKey(tx, ty))) return false;
@@ -343,9 +355,7 @@ export class GameScene extends Scene {
     if (interact) this.doInteract();
 
     const cycle =
-      keyboard.wasPressed(Keys.KeyQ) ||
-      keyboard.wasPressed(Keys.Tab) ||
-      Boolean(pad?.wasButtonPressed(Buttons.Face2));
+      keyboard.wasPressed(Keys.KeyQ) || Boolean(pad?.wasButtonPressed(Buttons.Face2));
     if (cycle) {
       const weapon = this.player.cycleWeapon();
       this.notify(`Arma: ${WEAPONS[weapon].name}`, 1.1);
@@ -392,6 +402,7 @@ export class GameScene extends Scene {
     }
     for (const enemy of [...this.enemies]) {
       if (enemy.isDead) continue;
+      if (!this.hasSight(origin, { x: enemy.pos.x, y: enemy.pos.y })) continue;
       const hit = inMeleeArc(
         origin,
         this.player.facing,
@@ -443,7 +454,7 @@ export class GameScene extends Scene {
         { x: this.player.pos.x, y: this.player.pos.y },
         { x: pickup.pos.x, y: pickup.pos.y },
       );
-      if (d <= bestDistance) {
+      if (d <= bestDistance && this.hasSight(this.player.pos, pickup.pos)) {
         bestDistance = d;
         best = pickup;
       }
@@ -467,7 +478,7 @@ export class GameScene extends Scene {
         if (this.barricades.has(tileKey(x, y))) continue;
         const center = tileCenter({ x, y });
         const d = distance({ x: this.player.pos.x, y: this.player.pos.y }, center);
-        if (d <= bestDistance) {
+        if (d <= bestDistance && this.hasSight(this.player.pos, center)) {
           bestDistance = d;
           best = { x, y };
         }
@@ -519,6 +530,7 @@ export class GameScene extends Scene {
         this.projectiles = this.projectiles.filter((item) => item !== projectile);
         continue;
       }
+      const from = { x: projectile.pos.x, y: projectile.pos.y };
       projectile.tick(dt, (pos) => this.projectileBlocked(pos));
       if (projectile.isKilled) {
         this.remove(projectile);
@@ -527,11 +539,11 @@ export class GameScene extends Scene {
       }
       for (const enemy of [...this.enemies]) {
         if (enemy.isDead) continue;
-        const hit = projectileHits(
+        const hit = segmentCircleHit(
+          from,
           { x: projectile.pos.x, y: projectile.pos.y },
-          projectile.radius,
           { x: enemy.pos.x, y: enemy.pos.y },
-          enemy.radius,
+          projectile.radius + enemy.radius,
         );
         if (hit) {
           enemy.takeDamage(projectile.damage, { x: projectile.pos.x, y: projectile.pos.y }, 8);
@@ -565,7 +577,7 @@ export class GameScene extends Scene {
 
   private updateTrickle(dt: number): void {
     if (this.clock.phase !== 'night' && this.clock.phase !== 'dawn') return;
-    if (this.enemies.length >= this.modifiers.maxAlive) return;
+    if (countAlive(this.enemies) >= this.modifiers.maxAlive) return;
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
     this.spawnEnemy(this.trickleKind());
@@ -582,7 +594,7 @@ export class GameScene extends Scene {
 
   private spawnWave(wave: WaveRequest): void {
     for (const kind of wave.kinds) {
-      if (this.enemies.length >= wave.modifiers.maxAlive) break;
+      if (countAlive(this.enemies) >= wave.modifiers.maxAlive) break;
       this.spawnEnemy(kind, wave.modifiers);
     }
     if (wave.index === 0) this.notify('Eles estao vindo...', 2.4);
@@ -648,11 +660,15 @@ export class GameScene extends Scene {
   }
 
   private dropPickup(pos: Vec2): void {
-    const kind = this.rng.pick(ITEM_ORDER);
-    const pickup = new Pickup(
-      { x: pos.x + this.rng.range(-6, 6), y: pos.y + this.rng.range(-4, 4) },
-      kind,
+    const dropPos = findDropPosition(
+      pos,
+      () => ({ x: this.rng.range(-8, 8), y: this.rng.range(-6, 6) }),
+      TILE_SIZE,
+      (tx, ty) => this.playerSightPassable(tx, ty),
     );
+    if (!dropPos) return;
+    const kind = this.rng.pick(ITEM_ORDER);
+    const pickup = new Pickup(dropPos, kind);
     this.add(pickup);
     this.pickups.push(pickup);
   }
@@ -795,7 +811,7 @@ export class GameScene extends Scene {
       prompt: this.phase === 'playing' ? this.prompt : '',
       message: this.messageTimer > 0 ? this.message : '',
       kills: this.kills,
-      enemies: this.enemies.length,
+      enemies: countAlive(this.enemies),
       barricades: this.barricades.size,
       nightProgress: this.clock.phase === 'night' ? this.clock.nightProgress : 0,
     };
@@ -848,7 +864,7 @@ export class GameScene extends Scene {
     return {
       time: `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`,
       kills: this.kills,
-      enemies: this.enemies.length,
+      enemies: countAlive(this.enemies),
       barricades: this.barricades.size,
     };
   }
