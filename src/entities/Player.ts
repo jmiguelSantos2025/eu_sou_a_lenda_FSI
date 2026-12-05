@@ -8,7 +8,9 @@ import { PLAYER_CONFIG, STARTING_INVENTORY } from '../data/difficulty';
 import { ITEMS, type ItemKind } from '../data/items';
 import { WEAPONS, WEAPON_ORDER, type WeaponDef, type WeaponId } from '../data/weapons';
 import { moveCircle, type TilePassable } from '../systems/collision';
+import { approachVelocity } from '../systems/movement';
 import { TILE_SIZE } from '../data/config';
+import { TUNING } from '../data/tuning';
 import { facingFromVector, playerGraphic, type FacingDir } from '../graphics/sprites';
 
 export type PlayerState = 'idle' | 'walk' | 'attack' | 'hurt' | 'dead';
@@ -34,6 +36,7 @@ export class Player extends Actor {
   facing: Vec2 = { x: 0, y: 1 };
 
   private moveDir: Vec2 = { x: 0, y: 0 };
+  private velocityValue: Vec2 = { x: 0, y: 0 };
   private attackCooldown = 0;
   private attackAnim = 0;
   private hurtTimer = 0;
@@ -74,6 +77,10 @@ export class Player extends Actor {
     return WEAPONS[this.weapon];
   }
 
+  get velocity(): Vec2 {
+    return { ...this.velocityValue };
+  }
+
   get animationFrame(): number {
     return this.walkFrame;
   }
@@ -98,34 +105,57 @@ export class Player extends Actor {
       return;
     }
 
+    const oldX = this.pos.x;
+    const oldY = this.pos.y;
+    const speedScale = this.attackAnim > 0 ? TUNING.player.attackSpeedScale : 1;
+    const targetVelocity =
+      this.hurtTimer > 0
+        ? { x: 0, y: 0 }
+        : {
+            x: this.moveDir.x * PLAYER_CONFIG.speed * speedScale,
+            y: this.moveDir.y * PLAYER_CONFIG.speed * speedScale,
+          };
+    this.velocityValue = approachVelocity(
+      this.velocityValue,
+      targetVelocity,
+      PLAYER_CONFIG.speed,
+      TUNING.player.accelTime,
+      TUNING.player.decelTime,
+      dt,
+    );
+
+    const result = moveCircle(
+      { x: this.pos.x, y: this.pos.y },
+      { x: this.velocityValue.x * dt, y: this.velocityValue.y * dt },
+      this.radius,
+      TILE_SIZE,
+      passable,
+    );
+    this.pos.x = result.pos.x;
+    this.pos.y = result.pos.y;
+    if (result.blockedX) this.velocityValue.x = 0;
+    if (result.blockedY) this.velocityValue.y = 0;
+
+    const movedX = this.pos.x - oldX;
+    const movedY = this.pos.y - oldY;
+    const actualSpeed = Math.hypot(movedX, movedY) / Math.max(dt, 0.0001);
+    if (Math.hypot(movedX, movedY) > 0.01) {
+      this.facing = normalize({ x: movedX, y: movedY });
+    }
+
     if (this.hurtTimer > 0) {
       this.state.transition('hurt');
     } else if (this.attackAnim > 0) {
       this.state.transition('attack');
-    } else if (this.moveDir.x !== 0 || this.moveDir.y !== 0) {
+    } else if (actualSpeed > TUNING.player.walkThreshold) {
       this.state.transition('walk');
     } else {
       this.state.transition('idle');
     }
 
-    if (this.hurtTimer <= 0 && (this.moveDir.x !== 0 || this.moveDir.y !== 0)) {
-      const speed = this.attackAnim > 0 ? PLAYER_CONFIG.speed * 0.45 : PLAYER_CONFIG.speed;
-      const delta = { x: this.moveDir.x * speed * dt, y: this.moveDir.y * speed * dt };
-      const result = moveCircle(
-        { x: this.pos.x, y: this.pos.y },
-        delta,
-        this.radius,
-        TILE_SIZE,
-        passable,
-      );
-      this.pos.x = result.pos.x;
-      this.pos.y = result.pos.y;
-      this.facing = this.moveDir;
-    }
-
     if (this.state.current === 'walk') {
       this.walkTimer += dt;
-      if (this.walkTimer >= 0.14) {
+      if (this.walkTimer >= TUNING.animation.playerWalkFrame) {
         this.walkTimer = 0;
         this.walkFrame = (this.walkFrame + 1) % 2;
       }
@@ -238,6 +268,20 @@ export class Player extends Actor {
 
   private setVelocity(_x: number, _y: number): void {
     this.moveDir = { x: 0, y: 0 };
+    this.velocityValue = { x: 0, y: 0 };
+  }
+
+  applyRecoil(distance: number, passable: TilePassable): void {
+    const delta = { x: -this.facing.x * distance, y: -this.facing.y * distance };
+    const result = moveCircle(
+      { x: this.pos.x, y: this.pos.y },
+      delta,
+      this.radius,
+      TILE_SIZE,
+      passable,
+    );
+    this.pos.x = result.pos.x;
+    this.pos.y = result.pos.y;
   }
 
   private refreshVisual(force = false): void {

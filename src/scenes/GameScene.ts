@@ -35,6 +35,7 @@ import {
   WORLD_WIDTH,
 } from '../data/config';
 import { PLAYER_CONFIG, PHASE_MODIFIERS, type ThreatModifiers } from '../data/difficulty';
+import { TUNING } from '../data/tuning';
 import { ITEM_ORDER } from '../data/items';
 import { WEAPONS, type WeaponId } from '../data/weapons';
 import { Player } from '../entities/Player';
@@ -58,6 +59,7 @@ import { inMeleeArc, segmentCircleHit } from '../systems/combat';
 import { hasLineOfSight } from '../systems/line-of-sight';
 import { findDropPosition } from '../systems/loot';
 import { countAlive } from '../systems/enemy-count';
+import { InputBuffer } from '../systems/input-buffer';
 import type { GridPoint } from '../core/astar';
 
 type GamePhase = 'intro' | 'playing' | 'victory' | 'defeat';
@@ -81,7 +83,7 @@ export class GameScene extends Scene {
   private debug!: DebugOverlay;
   private fps = 60;
   private hitStop = 0;
-  private playerPrevPos: Vec2 = { x: 0, y: 0 };
+  private readonly attackBuffer = new InputBuffer();
   private readonly rng = new Rng(20261125);
 
   private enemies: Enemy[] = [];
@@ -129,7 +131,7 @@ export class GameScene extends Scene {
       this.overlay.tick(dt);
       this.updateLighting();
       this.updateHud();
-      this.updateDebug(dt);
+      this.updateDebug();
       if (this.startPressed()) {
         this.phase = 'playing';
         this.hud.graphics.opacity = 1;
@@ -143,24 +145,27 @@ export class GameScene extends Scene {
       if (this.restartPressed()) this.restart();
       this.updateLighting();
       this.updateHud();
-      this.updateDebug(dt);
+      this.updateDebug();
       return;
     }
 
+    this.attackBuffer.tick(dt);
     this.updateMessage(dt);
     this.clock.update(dt);
     this.director.update(dt);
     this.handleInput();
-    this.player.tick(dt, (tx, ty) => this.playerPassable(tx, ty));
-    this.updateEnemies(dt);
-    this.updatePickups(dt);
-    this.updateProjectiles(dt);
-    this.updateEffects(dt);
+    const worldDt = this.hitStop > 0 ? dt * 0.15 : dt;
+    this.hitStop = Math.max(0, this.hitStop - dt);
+    this.player.tick(worldDt, (tx, ty) => this.playerPassable(tx, ty));
+    this.updateEnemies(worldDt);
+    this.updatePickups(worldDt);
+    this.updateProjectiles(worldDt);
+    this.updateEffects(worldDt);
     this.updateTrickle(dt);
     this.updatePrompt();
     this.updateLighting();
     this.updateHud();
-    this.updateDebug(dt);
+    this.updateDebug();
 
     if (this.player.isDead) this.endGame(false);
     else if (this.clock.isFinished) this.endGame(true);
@@ -235,11 +240,14 @@ export class GameScene extends Scene {
     const spawn = tileCenter(DISTRICT.playerSpawn);
     this.player = new Player(spawn, this.bus);
     this.add(this.player);
-    this.playerPrevPos = { x: spawn.x, y: spawn.y };
 
     this.camera.pos = new Vector(spawn.x, spawn.y);
     this.camera.zoom = 1;
-    this.camera.strategy.lockToActor(this.player);
+    this.camera.strategy.elasticToActor(
+      this.player,
+      TUNING.camera.elasticity,
+      TUNING.camera.friction,
+    );
     this.camera.strategy.limitCameraBounds(new BoundingBox(0, 0, WORLD_WIDTH, WORLD_HEIGHT));
 
     this.buildSpawnPoints();
@@ -348,7 +356,8 @@ export class GameScene extends Scene {
       keyboard.wasPressed(Keys.Space) ||
       keyboard.wasPressed(Keys.KeyJ) ||
       Boolean(pad?.wasButtonPressed(Buttons.Face1));
-    if (attack) this.doAttack();
+    if (attack) this.attackBuffer.press(TUNING.input.buffer);
+    if (this.attackBuffer.active) this.attackBuffer.tryConsume(() => this.doAttack());
 
     const interact =
       keyboard.wasPressed(Keys.KeyE) || Boolean(pad?.wasButtonPressed(Buttons.Face3));
@@ -376,13 +385,13 @@ export class GameScene extends Scene {
     }
   }
 
-  private doAttack(): void {
+  private doAttack(): boolean {
     const weapon = this.player.tryAttack();
     if (!weapon) {
       if (this.player.currentWeapon.id === 'pistol' && this.player.inventory.ammo <= 0) {
         this.notify('Sem municao', 1.1);
       }
-      return;
+      return false;
     }
     const origin = { x: this.player.pos.x, y: this.player.pos.y };
     if (weapon.id === 'pistol') {
@@ -398,7 +407,13 @@ export class GameScene extends Scene {
       );
       this.add(projectile);
       this.projectiles.push(projectile);
-      return;
+      this.player.applyRecoil(TUNING.juice.recoil, (tx, ty) => this.playerPassable(tx, ty));
+      this.camera.shake(
+        TUNING.camera.shake.shot,
+        TUNING.camera.shake.shot * 0.7,
+        TUNING.camera.shake.duration * 1000,
+      );
+      return true;
     }
     for (const enemy of [...this.enemies]) {
       if (enemy.isDead) continue;
@@ -413,9 +428,22 @@ export class GameScene extends Scene {
       );
       if (hit) {
         const applied = enemy.takeDamage(weapon.damage, origin, weapon.knockback);
-        if (applied > 0) this.spawnBlood({ x: enemy.pos.x, y: enemy.pos.y });
+        if (applied > 0) {
+          this.spawnBlood({ x: enemy.pos.x, y: enemy.pos.y });
+          this.impact(TUNING.camera.shake.hit);
+        }
       }
     }
+    return true;
+  }
+
+  private impact(strength: number): void {
+    this.hitStop = Math.max(this.hitStop, TUNING.juice.hitStop);
+    this.camera.shake(
+      strength,
+      strength * 0.7,
+      TUNING.camera.shake.duration * 1000,
+    );
   }
 
   private doInteract(): void {
@@ -496,10 +524,15 @@ export class GameScene extends Scene {
       findBarricade: (from) => this.findBarricade(from),
       damageBarricade: (tile, amount) => this.damageBarricade(tile, amount),
       attackPlayer: (enemy, damage) => {
-        this.player.takeDamage(damage, { x: enemy.pos.x, y: enemy.pos.y }, (tx, ty) =>
-          this.playerPassable(tx, ty),
+        const applied = this.player.takeDamage(
+          damage,
+          { x: enemy.pos.x, y: enemy.pos.y },
+          (tx, ty) => this.playerPassable(tx, ty),
         );
-        this.spawnBlood({ x: this.player.pos.x, y: this.player.pos.y });
+        if (applied > 0) {
+          this.spawnBlood({ x: this.player.pos.x, y: this.player.pos.y });
+          this.impact(TUNING.camera.shake.hurt);
+        }
       },
       isNight: this.clock.phase === 'night',
     };
@@ -546,8 +579,15 @@ export class GameScene extends Scene {
           projectile.radius + enemy.radius,
         );
         if (hit) {
-          enemy.takeDamage(projectile.damage, { x: projectile.pos.x, y: projectile.pos.y }, 8);
-          this.spawnBlood({ x: enemy.pos.x, y: enemy.pos.y });
+          const applied = enemy.takeDamage(
+            projectile.damage,
+            { x: projectile.pos.x, y: projectile.pos.y },
+            8,
+          );
+          if (applied > 0) {
+            this.spawnBlood({ x: enemy.pos.x, y: enemy.pos.y });
+            this.impact(TUNING.camera.shake.hit);
+          }
           projectile.kill();
           this.remove(projectile);
           this.projectiles = this.projectiles.filter((item) => item !== projectile);
@@ -732,14 +772,11 @@ export class GameScene extends Scene {
     this.lighting.setFrame(alpha, lights);
   }
 
-  private updateDebug(dt: number): void {
+  private updateDebug(): void {
     if (!this.debug.isVisible) return;
     const player = this.player;
-    const dx = player.pos.x - this.playerPrevPos.x;
-    const dy = player.pos.y - this.playerPrevPos.y;
-    const velocity = { x: dx / Math.max(dt, 0.0001), y: dy / Math.max(dt, 0.0001) };
+    const velocity = player.velocity;
     const speed = Math.hypot(velocity.x, velocity.y);
-    this.playerPrevPos = { x: player.pos.x, y: player.pos.y };
 
     const camera = this.camera.pos;
     const solids: Array<{ x: number; y: number; kind: string }> = [];
@@ -761,7 +798,7 @@ export class GameScene extends Scene {
       clock: `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`,
       camera: { x: camera.x, y: camera.y },
       hitStop: this.hitStop,
-      buffer: '-',
+      buffer: this.attackBuffer.active ? this.attackBuffer.time.toFixed(2) : '-',
       player: {
         pos: { x: player.pos.x, y: player.pos.y },
         radius: player.radius,
