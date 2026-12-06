@@ -10,6 +10,7 @@ export const ASSET_MANIFEST: Record<string, AssetEntry> = {
   'tiles.district': { key: 'tiles.district', path: 'assets/tiles/district.png', kind: 'image' },
   'ui.font': { key: 'ui.font', path: 'assets/ui/font.png', kind: 'image' },
   'sfx.hit': { key: 'sfx.hit', path: 'assets/sfx/hit.wav', kind: 'audio' },
+  'music.bgm': { key: 'music.bgm', path: 'music/terror.mp3', kind: 'audio' },
 };
 
 export function resolveAsset(key: string): string | null {
