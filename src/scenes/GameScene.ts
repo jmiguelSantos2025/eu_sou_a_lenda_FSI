@@ -9,6 +9,7 @@ import {
   Scene,
   Vector,
 } from 'excalibur';
+import { music } from '../audio/music';
 import { sfx } from '../audio/sfx';
 import { EventBus } from '../core/event-bus';
 import type { GameEvents, WaveRequest } from '../core/events';
@@ -438,6 +439,7 @@ export class GameScene extends Scene {
     }
     if (keyboard.wasPressed(Keys.KeyM)) {
       const enabled = sfx.toggle();
+      music.setEnabled(enabled);
       this.notify(enabled ? 'Audio ligado' : 'Audio desligado', 1.2);
     }
   }

@@ -1,4 +1,5 @@
 import { Color, DisplayMode, Engine } from 'excalibur';
+import { music } from './audio/music';
 import { sfx } from './audio/sfx';
 import { GameScene } from './scenes/GameScene';
 import { VIEW_HEIGHT, VIEW_WIDTH } from './data/config';
@@ -24,7 +25,10 @@ declare global {
 }
 window.euSouALenda = { game };
 
-const unlockAudio = (): void => sfx.unlock();
+const unlockAudio = (): void => {
+  sfx.unlock();
+  music.start();
+};
 window.addEventListener('pointerdown', unlockAudio, { once: true });
 window.addEventListener('keydown', unlockAudio, { once: true });
 

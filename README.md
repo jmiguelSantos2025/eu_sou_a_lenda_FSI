@@ -79,5 +79,6 @@ src/
 tests/         lógica pura (relógio, A*, diretor, estados, dano, mapa, smoke)
 ```
 
-Toda a arte e o áudio são procedurais; `assets/` é opcional e nunca versionado.
-O áudio usa Web Audio e é liberado no primeiro clique/tecla; `M` liga ou desliga.
+Toda a arte é procedural; os efeitos sonoros usam Web Audio e a música de fundo fica em `public/music/terror.mp3`.
+O áudio é liberado no primeiro clique ou tecla; `M` liga ou desliga.
+A música é um arquivo externo: confirme a licença antes de redistribuir.
