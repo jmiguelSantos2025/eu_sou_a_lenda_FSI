@@ -9,6 +9,7 @@ import {
   Scene,
   Vector,
 } from 'excalibur';
+import { sfx } from '../audio/sfx';
 import { EventBus } from '../core/event-bus';
 import type { GameEvents, WaveRequest } from '../core/events';
 import { GameClock, DEFAULT_CLOCK_CONFIG, type DayPhase } from '../core/game-clock';
@@ -204,9 +205,20 @@ export class GameScene extends Scene {
         enemy.hear({ pos: noise.pos, radius: noise.radius, source: 'player' });
       }
     });
+    this.subscribe('player:attack', ({ weapon }) => {
+      sfx.play(weapon === 'pistol' ? 'shot' : 'melee');
+    });
+    this.subscribe('player:hurt', () => sfx.play('hurt'));
+    this.subscribe('player:heal', () => sfx.play('heal'));
+    this.subscribe('item:collected', () => sfx.play('pickup'));
+    this.subscribe('barricade:built', () => sfx.play('barricade'));
+    this.subscribe('barricade:destroyed', () => sfx.play('barricadeBreak'));
+    this.subscribe('game:victory', () => sfx.play('victory'));
+    this.subscribe('game:defeat', () => sfx.play('defeat'));
     this.subscribe('enemy:died', ({ pos }) => {
       this.kills++;
       this.spawnBlood(pos);
+      sfx.play('enemyDie');
       if (this.rng.chance(0.4)) this.dropPickup(pos);
     });
     this.subscribe('player:died', () => this.endGame(false));
@@ -330,9 +342,16 @@ export class GameScene extends Scene {
   }
 
   private onPhase(phase: DayPhase): void {
-    if (phase === 'dusk') this.notify('ENTARDECER: volte e reforce a casa!', 4.5);
-    else if (phase === 'night') this.notify('A NOITE CHEGOU', 3.5);
-    else if (phase === 'dawn') this.notify('O sol esta nascendo...', 3);
+    if (phase === 'dusk') {
+      this.notify('ENTARDECER: volte e reforce a casa!', 4.5);
+      sfx.play('dusk');
+    } else if (phase === 'night') {
+      this.notify('A NOITE CHEGOU', 3.5);
+      sfx.play('night');
+    } else if (phase === 'dawn') {
+      this.notify('O sol esta nascendo...', 3);
+      sfx.play('dawn');
+    }
   }
 
   private playerPassable(tx: number, ty: number): boolean {
@@ -417,6 +436,10 @@ export class GameScene extends Scene {
       const result = this.player.useFood();
       this.notify(result.message, 1.4);
     }
+    if (keyboard.wasPressed(Keys.KeyM)) {
+      const enabled = sfx.toggle();
+      this.notify(enabled ? 'Audio ligado' : 'Audio desligado', 1.2);
+    }
   }
 
   private doAttack(): boolean {
@@ -469,6 +492,7 @@ export class GameScene extends Scene {
         if (applied > 0) {
           this.spawnBlood({ x: enemy.pos.x, y: enemy.pos.y });
           this.impact(TUNING.camera.shake.hit);
+          sfx.play('hit');
         }
       }
     }
@@ -715,6 +739,7 @@ export class GameScene extends Scene {
           if (applied > 0) {
             this.spawnBlood({ x: enemy.pos.x, y: enemy.pos.y });
             this.impact(TUNING.camera.shake.hit);
+            sfx.play('hit');
           }
           projectile.kill();
           this.remove(projectile);
@@ -783,7 +808,10 @@ export class GameScene extends Scene {
       if (countAlive(this.enemies) >= wave.modifiers.maxAlive) break;
       this.spawnEnemy(kind, wave.modifiers);
     }
-    if (wave.index === 0) this.notify('Eles estao vindo...', 2.4);
+    if (wave.index === 0) {
+      this.notify('Eles estao vindo...', 2.4);
+      sfx.play('wave');
+    }
   }
 
   private spawnEnemy(
@@ -832,6 +860,8 @@ export class GameScene extends Scene {
       this.remove(barricade);
       this.bus.emit('barricade:destroyed', { tile });
       this.notify('Uma barricada caiu!', 1.6);
+    } else {
+      sfx.play('barricadeHit');
     }
   }
 

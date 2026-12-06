@@ -54,6 +54,7 @@ barricada, combate, vitória e derrota sem erros de console.
 | Trocar arma | Q / Tab / 1-2-3 | B |
 | Usar bandagem | H | Y |
 | Comer | F | — |
+| Ligar/desligar som | M | — |
 | Iniciar / reiniciar | Enter | Start |
 
 ## Objetivo
@@ -78,4 +79,5 @@ src/
 tests/         lógica pura (relógio, A*, diretor, estados, dano, mapa, smoke)
 ```
 
-Toda a arte é procedural; `assets/` é opcional e nunca versionado. Sem áudio.
+Toda a arte e o áudio são procedurais; `assets/` é opcional e nunca versionado.
+O áudio usa Web Audio e é liberado no primeiro clique/tecla; `M` liga ou desliga.
