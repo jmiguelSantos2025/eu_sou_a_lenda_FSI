@@ -22,7 +22,7 @@ npm run preview
 
 ```bash
 npm run verify   # typecheck + lint + testes + build
-npm test         # Vitest (86 testes)
+npm test         # Vitest (90 testes)
 ```
 
 Smoke headless de navegador (opcional, valida o jogo real):
