@@ -19,7 +19,7 @@ async function waitForServer() {
       const response = await fetch(URL);
       if (response.ok) return;
     } catch {
-      // servidor ainda subindo
+      // aguarda o servidor subir
     }
     await sleep(200);
   }
