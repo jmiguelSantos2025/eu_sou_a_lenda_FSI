@@ -18,24 +18,6 @@ npm run build
 npm run preview
 ```
 
-## Verificação
-
-```bash
-npm run verify   # typecheck + lint + testes + build
-npm test         # Vitest (99 testes)
-```
-
-Smoke headless de navegador (opcional, valida o jogo real):
-
-```bash
-npm run build
-npx playwright install chromium   # uma vez
-npm run smoke:browser
-```
-
-O smoke sobe o `vite preview`, inicia o jogo no Chromium headless e valida dia, noite, onda,
-barricada, combate, vitória e derrota sem erros de console.
-
 ## Dicas
 
 - À noite, barrique as duas portas e as duas janelas da casa segura antes que os vampiros cheguem.
@@ -78,7 +60,6 @@ src/
   scenes/      GameScene (loop principal)
   systems/     combate, colisão, spawner, barricadas
   ui/          HUD e telas de estado
-tests/         lógica pura (relógio, A*, diretor, estados, dano, mapa, smoke)
 ```
 
 Toda a arte é procedural; os efeitos sonoros usam Web Audio e a música de fundo fica em `public/music/terror.mp3`.
