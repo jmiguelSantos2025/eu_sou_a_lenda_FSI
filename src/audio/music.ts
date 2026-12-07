@@ -61,4 +61,6 @@ export class Music {
   }
 }
 
-export const music = new Music('/music/terror.mp3', 0.28);
+export const MUSIC_SRC = `${import.meta.env.BASE_URL}music/terror.mp3`;
+
+export const music = new Music(MUSIC_SRC, 0.28);
