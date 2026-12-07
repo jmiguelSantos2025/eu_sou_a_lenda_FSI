@@ -8,7 +8,7 @@ export interface GameClockConfig {
 }
 
 export const DEFAULT_CLOCK_CONFIG: GameClockConfig = {
-  daySeconds: 240,
+  daySeconds: 120,
   duskSeconds: 30,
   nightSeconds: 270,
   dawnSeconds: 30,

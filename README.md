@@ -1,7 +1,7 @@
 # Eu Sou a Lenda — sobreviva até o amanhecer
 
 Jogo de sobrevivência 2D em pixel art (320x180) inspirado no livro *Eu Sou a Lenda*.
-Uma fase contínua de ~9 minutos: explore de dia, colete recursos, elimine vampiros adormecidos,
+Uma fase contínua de ~7,5 minutos: explore de dia, colete recursos, elimine vampiros adormecidos,
 reforce a casa ao entardecer e resista ao cerco noturno até o amanhecer.
 
 ## Rodar
@@ -43,7 +43,7 @@ npm run preview
 
 ## Objetivo
 
-- **Dia (4 min):** explore, colete munição/bandagem/comida/madeira, mate vampiros dormindo.
+- **Dia (2 min):** explore, colete munição/bandagem/comida/madeira, mate vampiros dormindo.
 - **Entardecer (30 s):** alerta; volte para casa e barrique portas/janelas com madeira (E).
 - **Noite (4,5 min):** vampiros acordados atacam em ondas; sobreviva.
 - **Vitória:** chegar ao amanhecer. **Derrota:** vida chegar a zero.

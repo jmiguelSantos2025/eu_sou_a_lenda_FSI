@@ -13,7 +13,7 @@ export interface ThreatModifiers {
 export const PHASE_MODIFIERS: Record<DayPhase, ThreatModifiers> = {
   day: { spawnInterval: Infinity, maxAlive: 0, speed: 0.7, damage: 0.6, label: 'Dia' },
   dusk: { spawnInterval: Infinity, maxAlive: 0, speed: 0.85, damage: 0.8, label: 'Entardecer' },
-  night: { spawnInterval: 6, maxAlive: 16, speed: 1, damage: 1, label: 'Noite' },
+  night: { spawnInterval: 3, maxAlive: 36, speed: 2, damage: 2, label: 'Noite' },
   dawn: { spawnInterval: 10, maxAlive: 8, speed: 0.85, damage: 0.85, label: 'Amanhecer' },
 };
 
@@ -57,5 +57,5 @@ export const HUNGER_CONFIG = {
   starvationDamage: 2,
   starvationInterval: 1,
   foodRestore: 45,
-  foodHeal: 18,
+  foodHeal: 20,
 } as const;

@@ -86,7 +86,7 @@ export class Overlay extends ScreenElement {
       this.centerText(ctx, 'WASD/setas mover   ESPACO atacar', 92, '7px monospace', '#e8e0c8');
       this.centerText(ctx, 'E interagir/barricar   Q trocar arma', 103, '7px monospace', '#e8e0c8');
       this.centerText(ctx, 'H bandagem   F comida   ENTER comecar', 114, '7px monospace', '#e8e0c8');
-      this.centerText(ctx, 'O dia termina em 4 minutos.', 134, '7px monospace', '#8f8875');
+      this.centerText(ctx, 'O dia termina em 2 minutos.', 134, '7px monospace', '#8f8875');
       if (this.blinkOn) this.centerText(ctx, 'PRESSIONE ENTER', 154, 'bold 9px monospace', '#f0e6b8');
       return;
     }
