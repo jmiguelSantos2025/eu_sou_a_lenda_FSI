@@ -117,19 +117,19 @@ function drawPlayerBody(ctx: CanvasRenderingContext2D, visual: PlayerVisual): vo
     ctx.fillRect(12, 10 + bob - walk.armSwing, 1, 2);
   }
 
-  if (attack) {
-    ctx.fillStyle = SKIN;
-    if (dir === 'side') ctx.fillRect(11, 8 + bob + attack.armLift, 1 + attack.armReach, 2);
-    else if (dir === 'up') ctx.fillRect(7, 4 + bob - attack.armReach, 2, 1 + attack.armReach);
-    else ctx.fillRect(7, 12 + bob, 2, 1 + attack.armReach);
-  }
-
   ctx.fillStyle = PANTS;
   ctx.fillRect(5, legs.leftLegY, 2, legs.leftLegHeight);
   ctx.fillRect(9, legs.rightLegY, 2, legs.rightLegHeight);
   ctx.fillStyle = BOOTS;
   ctx.fillRect(5, legs.leftLegY + legs.leftLegHeight - 1, 2, 1);
   ctx.fillRect(9, legs.rightLegY + legs.rightLegHeight - 1, 2, 1);
+
+  if (attack) {
+    ctx.fillStyle = SKIN;
+    if (dir === 'side') ctx.fillRect(11, 8 + bob + attack.armLift, 1 + attack.armReach, 2);
+    else if (dir === 'up') ctx.fillRect(7, 4 + bob - attack.armReach, 2, 1 + attack.armReach);
+    else ctx.fillRect(10, 11 + bob, 2, 1 + attack.armReach);
+  }
 }
 
 function drawWeapon(ctx: CanvasRenderingContext2D, visual: PlayerVisual): void {
@@ -142,18 +142,18 @@ function drawWeapon(ctx: CanvasRenderingContext2D, visual: PlayerVisual): void {
   if (visual.weapon === 'bat') {
     if (visual.dir === 'side') ctx.fillRect(10, 8 + bob + lift, Math.min(6, 4 + reach), 2);
     else if (visual.dir === 'up') ctx.fillRect(8, Math.max(0, 1 + bob - lift), 2, Math.min(8, 6 + reach));
-    else ctx.fillRect(8, 10 + bob, 2, Math.min(6, 5 + reach));
+    else ctx.fillRect(10, 12 + bob, 2, Math.min(4, 2 + reach));
   } else {
     if (visual.dir === 'side') ctx.fillRect(11, 8 + bob + lift, Math.min(5, 3 + reach), 2);
     else if (visual.dir === 'up') ctx.fillRect(8, Math.max(0, 2 + bob - lift), 2, Math.min(6, 5 + reach));
-    else ctx.fillRect(8, 10 + bob, 2, Math.min(5, 4 + reach));
+    else ctx.fillRect(10, 12 + bob, 2, Math.min(4, 2 + reach));
   }
 
   if (visual.weapon === 'pistol' && attack?.flash) {
     ctx.fillStyle = '#fff2a8';
     if (visual.dir === 'side') ctx.fillRect(15, 8 + bob + lift, 1, 2);
     else if (visual.dir === 'up') ctx.fillRect(7, Math.max(0, 1 + bob), 3, 2);
-    else ctx.fillRect(7, 14 + bob, 3, 2);
+    else ctx.fillRect(7, 15 + bob, 3, 1);
   }
 }
 
