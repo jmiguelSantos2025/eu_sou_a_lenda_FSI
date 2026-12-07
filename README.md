@@ -22,7 +22,7 @@ npm run preview
 
 ```bash
 npm run verify   # typecheck + lint + testes + build
-npm test         # Vitest (90 testes)
+npm test         # Vitest (99 testes)
 ```
 
 Smoke headless de navegador (opcional, valida o jogo real):
@@ -42,6 +42,8 @@ barricada, combate, vitória e derrota sem erros de console.
 - Vampiros dormindo levam 1,5x de dano: mate-os de dia para reduzir o cerco.
 - A pistola faz muito barulho e acorda a vizinhança; o taco é silencioso e forte.
 - Madeira vem de caixas e de drops; guarde pelo menos 2 para as portas.
+- A fome cai com o tempo; quando zera, a vida drena. Coma (F) antes de ficar faminto.
+- Vampiros gigantes são mais lentos, mas têm muita vida e batem forte no fim da noite.
 
 
 ## Controles
@@ -69,7 +71,7 @@ barricada, combate, vitória e derrota sem erros de console.
 ```
 src/
   core/        EventBus, GameClock, ThreatDirector, A*, ruído, matemática, manifest
-  components/  Health, Hurtbox, Interactable, StateMachine
+  components/  Health, Hunger, Hurtbox, Interactable, StateMachine
   data/        config, itens, armas, inimigos, dificuldade, mapa textual
   entities/    Player, Enemy, Pickup, Projectile, Barricade
   graphics/    arte procedural (pixel art gerada por código)
@@ -82,3 +84,18 @@ tests/         lógica pura (relógio, A*, diretor, estados, dano, mapa, smoke)
 Toda a arte é procedural; os efeitos sonoros usam Web Audio e a música de fundo fica em `public/music/terror.mp3`.
 O áudio é liberado no primeiro clique ou tecla; `M` liga ou desliga.
 A música é um arquivo externo: confirme a licença antes de redistribuir.
+
+## Assets gratuitos e pendências
+
+O jogo não depende de pacotes externos de arte ou som: sprites e efeitos sonoros são gerados
+por código. Para substituições futuras, use fontes com licença explícita e registre a licença
+do arquivo escolhido:
+
+| Necessidade | Fonte sugerida | Licença |
+| --- | --- | --- |
+| Sons de interface, impacto e passos | [Kenney](https://kenney.nl/assets) | CC0 |
+| Ambiente, loops e efeitos pontuais | [Freesound](https://freesound.org) | CC0 ou CC BY (verificar por arquivo) |
+| Sprites, tiles e itens | [OpenGameArt](https://opengameart.org) | Variável (verificar por arquivo) |
+| Música de fundo atual | `public/music/terror.mp3` | Confirmar antes de redistribuir |
+
+Itens do livro ainda sem sprite ou efeito próprio: **alho**, **espelho** e **estaca**.
