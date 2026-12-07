@@ -53,11 +53,11 @@ export const STORY_NPCS: readonly StoryNpcDef[] = [
       accent: '#d9b44a',
     },
     lines: [
-      'O gerador do posto morreu. Sem luz, eles chegam mais perto.',
-      'Vi um ninho no norte. Se voce chegar perto, eles acordam.',
-      'Se achar municao, nao desperdice. Uma bala vale mais que dez tacos.',
+      'O gerador que estava dentro do posto quebrou, e agora???',
+      'Vi varios vampiros por aqui, não sei se sobrevivo outra noite',
+      'Poupe os itens que voce achar no mapa',
     ],
-    repeatLines: ['O norte esta quente. Nao va sem balas.'],
+    repeatLines: ['Nao va sem balas.'],
   },
   {
     id: 'elias',
@@ -72,11 +72,11 @@ export const STORY_NPCS: readonly StoryNpcDef[] = [
       accent: '#8fd07a',
     },
     lines: [
-      'O radio so chia. Mas ontem ouvi uma voz: abrigo na escola.',
-      'Nao sei se era verdade. De qualquer forma, nao ha escola neste bairro.',
-      'Se o sol nascer, talvez a gente descubra.',
+      'O radio so chia, parece que eles dominaram o mundo',
+      'Quem sabe nós sejamos os ultimos aqui......',
+      'Se o sol nascer, não sei se o verei novamente',
     ],
-    repeatLines: ['O sinal volta as vezes. Fique atento ao amanhecer.'],
+    repeatLines: ['CORRA DAQUI!!!!'],
   },
   {
     id: 'lia',
@@ -91,10 +91,10 @@ export const STORY_NPCS: readonly StoryNpcDef[] = [
       accent: '#e0b341',
     },
     lines: [
-      'Eu vi eles saindo do bueiro quando o sol caiu.',
-      'Meus pais foram para o sul. Se voce encontrar um radio, me avise.',
-      'A comida e pouca. Guarde o que resta para a noite.',
+      'Talvez o fim esteja mais proximo do que voce consiga aceitar...',
+      'EU SOU APENAS UMA SOMBRA DO SEU PASSADO',
+      'Eu nunca estive aqui..',
     ],
-    repeatLines: ['O sul esta silencioso demais. Isso me assusta.'],
+    repeatLines: ['Fuja!!!'],
   },
 ];
