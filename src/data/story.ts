@@ -32,9 +32,9 @@ export const STORY_NPCS: readonly StoryNpcDef[] = [
       accent: '#d9b44a',
     },
     lines: [
-      'Voce voltou. Achei que a noite tivesse levado voce tambem.',
-      'Meu marido saiu para buscar agua quando eles chegaram. Nao voltou.',
-      'A casa do meio ainda tem mantimentos. Nao confie no silencio.',
+      'Voce ainda está vivo ainda??? como isso é possivel? achei que eu era a unica!!!.',
+      'Volte para me buscar e colocar barricadas por favor!!!',
+      'Talvez eu não tenha tanto tempo',
     ],
     repeatLines: [
       'A casa do meio e a mais segura. Barrique as janelas antes do escuro.',
