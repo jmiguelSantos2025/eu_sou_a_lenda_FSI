@@ -1,10 +1,11 @@
 import { Actor, CollisionType, Vector } from 'excalibur';
 import { Health } from '../components/health';
+import { Hunger } from '../components/hunger';
 import { StateMachine } from '../components/state-machine';
 import type { EventBus } from '../core/event-bus';
 import type { GameEvents } from '../core/events';
 import { normalize, type Vec2 } from '../core/math';
-import { PLAYER_CONFIG, STARTING_INVENTORY } from '../data/difficulty';
+import { HUNGER_CONFIG, PLAYER_CONFIG, STARTING_INVENTORY } from '../data/difficulty';
 import { ITEMS, type ItemKind } from '../data/items';
 import { WEAPONS, WEAPON_ORDER, type WeaponDef, type WeaponId } from '../data/weapons';
 import { moveCircle, type TileBounds, type TilePassable } from '../systems/collision';
@@ -30,6 +31,7 @@ export interface ItemResult {
 
 export class Player extends Actor {
   readonly health = new Health(PLAYER_CONFIG.maxHealth);
+  readonly hunger = new Hunger(HUNGER_CONFIG);
   readonly inventory: PlayerInventory = { ...STARTING_INVENTORY };
   readonly radius = PLAYER_CONFIG.radius;
   readonly state: StateMachine<Player, PlayerState>;
@@ -110,6 +112,18 @@ export class Player extends Actor {
       this.syncAnimation(dt);
       this.refreshVisual();
       return;
+    }
+
+    const starvationDamage = this.hunger.tick(dt);
+    if (starvationDamage > 0) {
+      this.health.damage(starvationDamage);
+      if (this.isDead) {
+        this.state.transition('dead');
+        this.bus.emit('player:died', { elapsed: 0 });
+        this.syncAnimation(dt);
+        this.refreshVisual(true);
+        return;
+      }
     }
 
     const oldX = this.pos.x;
@@ -240,10 +254,16 @@ export class Player extends Actor {
 
   useFood(): ItemResult {
     if (this.inventory.food <= 0) return { ok: false, message: 'Sem comida' };
-    if (this.health.current >= this.health.max) return { ok: false, message: 'Vida cheia' };
+    if (this.hunger.current >= this.hunger.max && this.health.current >= this.health.max) {
+      return { ok: false, message: 'Fome saciada' };
+    }
     this.inventory.food--;
-    const healed = this.heal(18);
-    return { ok: true, message: `+${healed} vida` };
+    const fed = this.hunger.eat(HUNGER_CONFIG.foodRestore);
+    const healed = this.heal(HUNGER_CONFIG.foodHeal);
+    const parts: string[] = [];
+    if (fed > 0) parts.push(`+${fed} fome`);
+    if (healed > 0) parts.push(`+${healed} vida`);
+    return { ok: true, message: parts.join(' ') };
   }
 
   addItem(kind: ItemKind): string {

@@ -206,6 +206,7 @@ const ENEMY_BODY: Record<EnemyKind, { skin: string; cloth: string; eye: string }
   small: { skin: '#9aa87a', cloth: '#4a4634', eye: '#c93b2e' },
   base: { skin: '#a89a86', cloth: '#3f3a33', eye: '#d6452f' },
   axe: { skin: '#8f7f74', cloth: '#332b28', eye: '#e05a2b' },
+  big: { skin: '#7d6c5e', cloth: '#2f2824', eye: '#ff4d2e' },
 };
 
 export function enemyGraphic(

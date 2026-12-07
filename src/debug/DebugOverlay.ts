@@ -22,7 +22,13 @@ export interface DebugSnapshot {
   camera: Vec2;
   hitStop: number;
   buffer: string;
-  player: DebugActor & { velocity: Vec2; weapon: string; ammo: number };
+  player: DebugActor & {
+    velocity: Vec2;
+    weapon: string;
+    ammo: number;
+    hunger: number;
+    maxHunger: number;
+  };
   enemies: DebugActor[];
   barricades: Array<{ pos: Vec2; health: number; maxHealth: number }>;
   solids: Array<{
@@ -52,6 +58,8 @@ const EMPTY: DebugSnapshot = {
     velocity: { x: 0, y: 0 },
     weapon: 'fists',
     ammo: 0,
+    hunger: 100,
+    maxHunger: 100,
   },
   enemies: [],
   barricades: [],
@@ -150,7 +158,7 @@ export class DebugOverlay extends ScreenElement {
       `STATE ${s.player.state} FRAME ${s.player.frame} SPD ${s.player.speed.toFixed(0)}/${s.player.maxSpeed}`,
       `WEAPON ${s.player.weapon} AMMO ${s.player.ammo} BUF ${s.buffer}`,
       `CAM ${s.camera.x.toFixed(0)},${s.camera.y.toFixed(0)} HITSTOP ${s.hitStop.toFixed(2)}`,
-      `ENEMIES ${s.enemies.length} BARRICADES ${s.barricades.length} HP ${s.player.health}/${s.player.maxHealth}`,
+      `ENEMIES ${s.enemies.length} BARRICADES ${s.barricades.length} HP ${s.player.health}/${s.player.maxHealth} FOME ${s.player.hunger.toFixed(0)}/${s.player.maxHunger}`,
     ];
     lines.forEach((line, index) => {
       ctx.fillStyle = index === 0 ? '#f0e6b8' : '#d8d2c0';

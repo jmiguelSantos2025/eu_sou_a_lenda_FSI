@@ -1,4 +1,4 @@
-export type EnemyKind = 'small' | 'base' | 'axe';
+export type EnemyKind = 'small' | 'base' | 'axe' | 'big';
 
 export interface EnemyDef {
   kind: EnemyKind;
@@ -62,6 +62,21 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     accent: '#b8a58f',
     scale: 1.15,
   },
+  big: {
+    kind: 'big',
+    name: 'Vampiro gigante',
+    maxHealth: 220,
+    speed: 18,
+    damage: 32,
+    radius: 10,
+    attackRange: 21,
+    attackCooldown: 1.8,
+    windup: 0.46,
+    wakeRadius: 70,
+    color: '#6b5a50',
+    accent: '#c9b49a',
+    scale: 1.4,
+  },
 };
 
-export const ENEMY_ORDER: readonly EnemyKind[] = ['small', 'base', 'axe'];
+export const ENEMY_ORDER: readonly EnemyKind[] = ['small', 'base', 'axe', 'big'];

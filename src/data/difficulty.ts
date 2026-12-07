@@ -33,7 +33,7 @@ export const WAVE_SCHEDULE: readonly WaveDef[] = [
   { at: 156, count: 5, kinds: ['small', 'small', 'base', 'axe', 'axe'] },
   { at: 188, count: 6, kinds: ['small', 'base', 'base', 'axe', 'axe', 'axe'] },
   { at: 222, count: 6, kinds: ['base', 'base', 'axe', 'axe', 'axe', 'axe'] },
-  { at: 252, count: 7, kinds: ['small', 'base', 'axe', 'axe', 'axe', 'axe', 'axe'] },
+  { at: 252, count: 7, kinds: ['small', 'base', 'axe', 'axe', 'axe', 'axe', 'big'] },
 ];
 
 export const STARTING_INVENTORY = {
@@ -49,4 +49,13 @@ export const PLAYER_CONFIG = {
   radius: 7,
   interactRadius: 14,
   invulnerability: 0.7,
+} as const;
+
+export const HUNGER_CONFIG = {
+  max: 100,
+  drainPerSecond: 100 / 360,
+  starvationDamage: 2,
+  starvationInterval: 1,
+  foodRestore: 45,
+  foodHeal: 18,
 } as const;

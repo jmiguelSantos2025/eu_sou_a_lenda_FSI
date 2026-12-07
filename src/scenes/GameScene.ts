@@ -38,6 +38,7 @@ import {
   WORLD_WIDTH,
 } from '../data/config';
 import { PLAYER_CONFIG, PHASE_MODIFIERS, type ThreatModifiers } from '../data/difficulty';
+import type { EnemyKind } from '../data/enemies';
 import { TUNING } from '../data/tuning';
 import { ITEM_ORDER } from '../data/items';
 import { STORY_NPCS } from '../data/story';
@@ -797,12 +798,12 @@ export class GameScene extends Scene {
     this.spawnTimer = Math.max(3, this.modifiers.spawnInterval);
   }
 
-  private trickleKind(): 'small' | 'base' | 'axe' {
+  private trickleKind(): EnemyKind {
     const progress = this.clock.nightProgress;
     const roll = this.rng.next();
     if (progress < 0.3) return roll < 0.65 ? 'small' : 'base';
     if (progress < 0.7) return roll < 0.4 ? 'small' : roll < 0.85 ? 'base' : 'axe';
-    return roll < 0.25 ? 'base' : 'axe';
+    return roll < 0.15 ? 'base' : roll < 0.55 ? 'axe' : 'big';
   }
 
   private spawnWave(wave: WaveRequest): void {
@@ -817,7 +818,7 @@ export class GameScene extends Scene {
   }
 
   private spawnEnemy(
-    kind: 'small' | 'base' | 'axe',
+    kind: EnemyKind,
     modifiers: ThreatModifiers = this.modifiers,
   ): void {
     const playerPos = { x: this.player.pos.x, y: this.player.pos.y };
@@ -1056,6 +1057,8 @@ export class GameScene extends Scene {
         maxSpeed: PLAYER_CONFIG.speed,
         health: player.health.current,
         maxHealth: player.health.max,
+        hunger: player.hunger.current,
+        maxHunger: player.hunger.max,
         velocity,
         weapon: player.currentWeapon.name,
         ammo: player.inventory.ammo,
@@ -1086,6 +1089,8 @@ export class GameScene extends Scene {
     const state: HudState = {
       health: this.player.health.current,
       maxHealth: this.player.health.max,
+      hunger: this.player.hunger.current,
+      maxHunger: this.player.hunger.max,
       ammo: this.player.inventory.ammo,
       weapon: this.player.currentWeapon.name,
       wood: this.player.inventory.wood,

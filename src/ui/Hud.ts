@@ -6,6 +6,8 @@ import { pixelGraphic } from '../graphics/sprites';
 export interface HudState {
   health: number;
   maxHealth: number;
+  hunger: number;
+  maxHunger: number;
   ammo: number;
   weapon: string;
   wood: number;
@@ -24,6 +26,8 @@ export interface HudState {
 const EMPTY: HudState = {
   health: 100,
   maxHealth: 100,
+  hunger: 100,
+  maxHunger: 100,
   ammo: 0,
   weapon: 'Punhos',
   wood: 0,
@@ -78,22 +82,34 @@ export class Hud extends ScreenElement {
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
 
-    panel(ctx, 6, 6, 104, 42);
+    panel(ctx, 6, 6, 118, 54);
     const ratio = s.maxHealth > 0 ? s.health / s.maxHealth : 0;
     ctx.fillStyle = '#20161a';
-    ctx.fillRect(10, 10, 96, 7);
+    ctx.fillRect(10, 10, 106, 6);
     ctx.fillStyle = ratio > 0.5 ? '#5aa84a' : ratio > 0.25 ? '#c9a33a' : '#c8402f';
-    ctx.fillRect(10, 10, Math.round(96 * Math.max(0, ratio)), 7);
+    ctx.fillRect(10, 10, Math.round(106 * Math.max(0, ratio)), 6);
     ctx.strokeStyle = 'rgba(232,224,200,0.5)';
-    ctx.strokeRect(10.5, 10.5, 95, 6);
+    ctx.strokeRect(10.5, 10.5, 105, 5);
 
     ctx.font = '7px monospace';
     ctx.fillStyle = '#e8e0c8';
-    ctx.fillText(`VIDA ${Math.ceil(s.health)}/${s.maxHealth}`, 10, 20);
+    ctx.fillText(`VIDA ${Math.ceil(s.health)}/${s.maxHealth}`, 10, 18);
+
+    const hungerRatio = s.maxHunger > 0 ? s.hunger / s.maxHunger : 0;
+    ctx.fillStyle = '#20161a';
+    ctx.fillRect(10, 27, 106, 5);
+    ctx.fillStyle =
+      hungerRatio > 0.5 ? '#c9a33a' : hungerRatio > 0.2 ? '#d98a3a' : '#c8402f';
+    ctx.fillRect(10, 27, Math.round(106 * Math.max(0, hungerRatio)), 5);
+    ctx.strokeStyle = 'rgba(232,224,200,0.5)';
+    ctx.strokeRect(10.5, 27.5, 105, 4);
+    ctx.fillStyle = s.hunger <= 0 ? '#c8402f' : '#e0b341';
+    ctx.fillText(`FOME ${Math.ceil(s.hunger)}/${s.maxHunger}`, 10, 34);
+
     ctx.fillStyle = '#e0b341';
-    ctx.fillText(`${s.weapon.toUpperCase()}  MUN ${s.ammo}`, 10, 29);
+    ctx.fillText(`${s.weapon.toUpperCase()}  MUN ${s.ammo}`, 10, 42);
     ctx.fillStyle = '#b9a44c';
-    ctx.fillText(`MAD ${s.wood}  BAND ${s.bandages}  COM ${s.food}`, 10, 38);
+    ctx.fillText(`MAD ${s.wood}  BAND ${s.bandages}  COM ${s.food}`, 10, 50);
 
     panel(ctx, 220, 6, 94, 34);
     ctx.textAlign = 'right';
@@ -113,7 +129,7 @@ export class Hud extends ScreenElement {
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(232,224,200,0.75)';
     ctx.font = '7px monospace';
-    ctx.fillText(`ABATES ${s.kills}  VIVOS ${s.enemies}  BARREIRAS ${s.barricades}`, 6, 52);
+    ctx.fillText(`ABATES ${s.kills}  VIVOS ${s.enemies}  BARREIRAS ${s.barricades}`, 6, 64);
 
     if (s.message) {
       const width = Math.min(300, s.message.length * 5 + 16);
